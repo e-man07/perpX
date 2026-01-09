@@ -1,0 +1,263 @@
+use crate::state::PositionSide;
+
+/// Basis points constant (100% = 10000 bps)
+pub const BPS_DENOMINATOR: u64 = 10_000;
+
+/// Price is in cents (0-100 for prediction markets)
+pub const PRICE_DECIMALS: u64 = 100;
+
+/// Collateral decimals (USDC = 6 decimals)
+pub const COLLATERAL_DECIMALS: u64 = 1_000_000;
+
+/// Calculate notional value of a position
+/// size: number of contracts
+/// price: price in cents (0-100)
+/// Returns: notional value in collateral base units
+pub fn calc_notional(size: u64, price: u64) -> u64 {
+    // 1 contract = $1 at settlement
+    // Notional = size * price / 100 (convert cents to dollars)
+    // Result is in dollars (not in USDC decimals yet)
+    size.saturating_mul(price) / PRICE_DECIMALS
+}
+
+/// Calculate notional with USDC decimals
+/// Returns: notional value in USDC base units (6 decimals)
+pub fn calc_notional_usdc(size: u64, price: u64) -> u64 {
+    calc_notional(size, price).saturating_mul(COLLATERAL_DECIMALS)
+}
+
+/// Calculate required initial margin for a position
+/// size: number of contracts
+/// price: current price in cents
+/// leverage: leverage multiplier (1-40)
+/// Returns: required margin in dollars
+pub fn calc_initial_margin(size: u64, price: u64, leverage: u8) -> u64 {
+    if leverage == 0 {
+        return u64::MAX; // Prevent division by zero
+    }
+    let notional = calc_notional(size, price);
+    notional / (leverage as u64)
+}
+
+/// Calculate required initial margin in USDC
+pub fn calc_initial_margin_usdc(size: u64, price: u64, leverage: u8) -> u64 {
+    calc_initial_margin(size, price, leverage).saturating_mul(COLLATERAL_DECIMALS)
+}
+
+/// Calculate maintenance margin requirement
+/// size: number of contracts
+/// price: current price in cents
+/// maintenance_margin_bps: maintenance margin in basis points
+/// Returns: maintenance margin in dollars
+pub fn calc_maintenance_margin(size: u64, price: u64, maintenance_margin_bps: u16) -> u64 {
+    let notional = calc_notional(size, price);
+    notional.saturating_mul(maintenance_margin_bps as u64) / BPS_DENOMINATOR
+}
+
+/// Calculate maintenance margin in USDC
+pub fn calc_maintenance_margin_usdc(size: u64, price: u64, maintenance_margin_bps: u16) -> u64 {
+    calc_maintenance_margin(size, price, maintenance_margin_bps).saturating_mul(COLLATERAL_DECIMALS)
+}
+
+/// Calculate position equity (collateral + unrealized PnL)
+/// collateral: deposited collateral in USDC base units
+/// unrealized_pnl: current PnL in USDC base units (can be negative)
+/// Returns: equity in USDC base units
+pub fn calc_equity(collateral: u64, unrealized_pnl: i64) -> i64 {
+    collateral as i64 + unrealized_pnl
+}
+
+/// Calculate margin ratio in basis points
+/// collateral: deposited collateral
+/// unrealized_pnl: current unrealized PnL (signed)
+/// notional: position notional value
+/// Returns: margin ratio in bps (10000 = 100%)
+pub fn calc_margin_ratio_bps(collateral: u64, unrealized_pnl: i64, notional: u64) -> u64 {
+    if notional == 0 {
+        return BPS_DENOMINATOR; // 100% if no position
+    }
+
+    let equity = calc_equity(collateral, unrealized_pnl);
+    if equity <= 0 {
+        return 0;
+    }
+
+    ((equity as u64) * BPS_DENOMINATOR) / notional
+}
+
+/// Calculate liquidation price for a position
+/// side: Long or Short
+/// entry_price: average entry price in cents
+/// collateral: deposited collateral in USDC base units
+/// size: number of contracts
+/// maintenance_margin_bps: maintenance margin requirement in bps
+/// Returns: liquidation price in cents
+pub fn calc_liquidation_price(
+    side: &PositionSide,
+    entry_price: u64,
+    collateral: u64,
+    size: u64,
+    maintenance_margin_bps: u16,
+) -> u64 {
+    if size == 0 {
+        return 0;
+    }
+
+    // Convert collateral from USDC units to dollars for calculation
+    let collateral_dollars = collateral / COLLATERAL_DECIMALS;
+
+    // For liquidation: equity = maintenance_margin
+    // equity = collateral + pnl
+    // maintenance = notional * maint_bps / 10000
+
+    let maint_factor = maintenance_margin_bps as u64;
+
+    match side {
+        PositionSide::Long => {
+            // Long profits when price goes up
+            // liq_price = entry - (collateral * 100 / size) * (1 - maint_factor/10000)
+            // Simplified: when collateral - loss = maint_margin
+            // loss = (entry - liq) * size / 100
+            // collateral - (entry - liq) * size / 100 = liq * size / 100 * maint_factor / 10000
+
+            let numerator = entry_price
+                .saturating_mul(size)
+                .saturating_sub(collateral_dollars.saturating_mul(PRICE_DECIMALS));
+            let denominator = size.saturating_sub(size.saturating_mul(maint_factor) / BPS_DENOMINATOR);
+
+            if denominator == 0 {
+                return 0;
+            }
+            numerator / denominator
+        }
+        PositionSide::Short => {
+            // Short profits when price goes down
+            // liq_price = entry + (collateral * 100 / size) * (1 - maint_factor/10000)
+
+            let numerator = entry_price
+                .saturating_mul(size)
+                .saturating_add(collateral_dollars.saturating_mul(PRICE_DECIMALS));
+            let denominator = size.saturating_add(size.saturating_mul(maint_factor) / BPS_DENOMINATOR);
+
+            if denominator == 0 {
+                return u64::MAX;
+            }
+            // Cap at 100 cents for prediction markets
+            (numerator / denominator).min(100)
+        }
+    }
+}
+
+/// Check if a position should be liquidated
+/// Returns true if margin ratio is below maintenance requirement
+pub fn is_liquidatable(
+    collateral: u64,
+    unrealized_pnl: i64,
+    notional: u64,
+    maintenance_margin_bps: u16,
+) -> bool {
+    let margin_ratio = calc_margin_ratio_bps(collateral, unrealized_pnl, notional);
+    margin_ratio < maintenance_margin_bps as u64
+}
+
+/// Calculate maximum position size for given collateral and leverage
+/// collateral: available collateral in USDC base units
+/// leverage: leverage multiplier
+/// price: current price in cents
+/// Returns: max position size in contracts
+pub fn calc_max_position_size(collateral: u64, leverage: u8, price: u64) -> u64 {
+    if price == 0 || leverage == 0 {
+        return 0;
+    }
+
+    // collateral (USDC units) / 10^6 = dollars
+    // max_notional = dollars * leverage
+    // max_size = max_notional * 100 / price
+
+    let collateral_dollars = collateral / COLLATERAL_DECIMALS;
+    let max_notional = collateral_dollars.saturating_mul(leverage as u64);
+    max_notional.saturating_mul(PRICE_DECIMALS) / price
+}
+
+/// Calculate effective leverage based on position and collateral
+pub fn calc_effective_leverage(notional: u64, collateral: u64) -> u64 {
+    if collateral == 0 {
+        return 0;
+    }
+    let collateral_dollars = collateral / COLLATERAL_DECIMALS;
+    if collateral_dollars == 0 {
+        return 0;
+    }
+    notional / collateral_dollars
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_calc_notional() {
+        // 100 contracts at 50 cents = $50 notional
+        assert_eq!(calc_notional(100, 50), 50);
+
+        // 1000 contracts at 25 cents = $250 notional
+        assert_eq!(calc_notional(1000, 25), 250);
+    }
+
+    #[test]
+    fn test_calc_initial_margin() {
+        // $100 notional at 10x leverage = $10 margin
+        // 200 contracts at 50 cents = $100 notional
+        assert_eq!(calc_initial_margin(200, 50, 10), 10);
+
+        // At 20x leverage = $5 margin
+        assert_eq!(calc_initial_margin(200, 50, 20), 5);
+    }
+
+    #[test]
+    fn test_calc_maintenance_margin() {
+        // $100 notional at 5% (500 bps) = $5 maintenance
+        assert_eq!(calc_maintenance_margin(200, 50, 500), 5);
+    }
+
+    #[test]
+    fn test_calc_margin_ratio() {
+        // $10 collateral, $0 pnl, $100 notional = 10% (1000 bps)
+        assert_eq!(calc_margin_ratio_bps(10_000_000, 0, 100_000_000), 1000);
+    }
+
+    #[test]
+    fn test_liquidation_price_long() {
+        // Long 100 contracts at 50 cents, $10 collateral, 5% maintenance
+        // Should liquidate around 40 cents
+        let liq = calc_liquidation_price(
+            &PositionSide::Long,
+            50,
+            10_000_000, // $10 in USDC units
+            100,
+            500,
+        );
+        assert!(liq > 35 && liq < 45, "Liquidation price: {}", liq);
+    }
+
+    #[test]
+    fn test_liquidation_price_short() {
+        // Short 100 contracts at 50 cents, $10 collateral, 5% maintenance
+        // Should liquidate around 60 cents
+        let liq = calc_liquidation_price(
+            &PositionSide::Short,
+            50,
+            10_000_000, // $10 in USDC units
+            100,
+            500,
+        );
+        assert!(liq > 55 && liq < 65, "Liquidation price: {}", liq);
+    }
+
+    #[test]
+    fn test_max_position_size() {
+        // $10 collateral at 10x leverage at 50 cents = 200 contracts max
+        let max_size = calc_max_position_size(10_000_000, 10, 50);
+        assert_eq!(max_size, 200);
+    }
+}

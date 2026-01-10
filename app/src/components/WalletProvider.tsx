@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, ReactNode, useMemo } from "react";
+import { FC, ReactNode, useMemo, useState, useEffect } from "react";
 import {
   ConnectionProvider,
   WalletProvider as SolanaWalletProvider,
@@ -21,6 +21,13 @@ interface Props {
 }
 
 export const WalletProvider: FC<Props> = ({ children }) => {
+  const [mounted, setMounted] = useState(false);
+
+  // Prevent hydration mismatch by only rendering wallet provider on client
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   // Configure wallets
   const wallets = useMemo(
     () => [
@@ -30,6 +37,11 @@ export const WalletProvider: FC<Props> = ({ children }) => {
     ],
     []
   );
+
+  // Render children without wallet context during SSR to prevent hydration issues
+  if (!mounted) {
+    return <>{children}</>;
+  }
 
   return (
     <ConnectionProvider endpoint={RPC_ENDPOINT}>

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { PositionCard } from "@/components/trading/PositionCard";
 import { Position, useMarketStore } from "@/stores/marketStore";
@@ -10,7 +9,15 @@ import { formatDollars } from "@/lib/constants";
 import { usePositions, OnChainPosition } from "@/hooks/usePositions";
 import { useTrading } from "@/hooks/useTrading";
 
-export default function PortfolioPage() {
+// Dynamically import wallet components to avoid SSR issues
+const WalletMultiButton = dynamic(
+  async () => (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
+  { ssr: false, loading: () => <div className="h-10 w-32 bg-surface-50 rounded-lg animate-pulse" /> }
+);
+
+// Client-only portfolio content
+function PortfolioContent() {
+  const { useWallet } = require("@solana/wallet-adapter-react");
   const { connected, publicKey } = useWallet();
   const {
     positions: onChainPositions,
@@ -390,3 +397,6 @@ export default function PortfolioPage() {
     </div>
   );
 }
+
+// Export dynamic wrapper to avoid SSR issues with wallet hooks
+export default dynamic(() => Promise.resolve(PortfolioContent), { ssr: false });

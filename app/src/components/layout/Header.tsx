@@ -3,11 +3,56 @@
 import { FC, useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { useWallet } from "@solana/wallet-adapter-react";
+import dynamic from "next/dynamic";
+
+// Dynamically import wallet button to avoid SSR issues
+const WalletMultiButton = dynamic(
+  async () => (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
+  { ssr: false, loading: () => <div className="h-10 w-32 bg-surface-50 rounded-lg animate-pulse" /> }
+);
+
+// Client-side navigation component
+function WalletNavInner({ pathname }: { pathname: string }) {
+  const { useWallet } = require("@solana/wallet-adapter-react");
+  const { connected } = useWallet();
+
+  const navItems = [
+    { href: "/", label: "Markets", show: true },
+    { href: "/portfolio", label: "Portfolio", show: connected },
+    { href: "/leaderboard", label: "Leaderboard", show: true },
+  ];
+
+  return (
+    <nav className="hidden md:flex items-center gap-1">
+      {navItems
+        .filter((item) => item.show)
+        .map((item) => {
+          const isActive = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`relative px-4 py-2 text-sm font-medium transition-all duration-200 rounded-lg ${
+                isActive
+                  ? "text-kalshi"
+                  : "text-text-secondary hover:text-white"
+              }`}
+            >
+              {item.label}
+              {isActive && (
+                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-kalshi rounded-full" />
+              )}
+            </Link>
+          );
+        })}
+    </nav>
+  );
+}
+
+// Dynamic wrapper
+const WalletNav = dynamic(() => Promise.resolve(WalletNavInner), { ssr: false });
 
 export const Header: FC = () => {
-  const { connected } = useWallet();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
 
@@ -18,12 +63,6 @@ export const Header: FC = () => {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  const navItems = [
-    { href: "/", label: "Markets", show: true },
-    { href: "/portfolio", label: "Portfolio", show: connected },
-    { href: "/leaderboard", label: "Leaderboard", show: true },
-  ];
 
   return (
     <header
@@ -67,30 +106,8 @@ export const Header: FC = () => {
             </div>
           </Link>
 
-          {/* Navigation */}
-          <nav className="hidden md:flex items-center gap-1">
-            {navItems
-              .filter((item) => item.show)
-              .map((item) => {
-                const isActive = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`relative px-4 py-2 text-sm font-medium transition-all duration-200 rounded-lg ${
-                      isActive
-                        ? "text-kalshi"
-                        : "text-text-secondary hover:text-white"
-                    }`}
-                  >
-                    {item.label}
-                    {isActive && (
-                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-kalshi rounded-full" />
-                    )}
-                  </Link>
-                );
-              })}
-          </nav>
+          {/* Navigation - Client side with wallet awareness */}
+          <WalletNav pathname={pathname} />
 
           {/* Right Side */}
           <div className="flex items-center gap-4">

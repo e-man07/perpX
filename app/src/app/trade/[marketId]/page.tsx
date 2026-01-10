@@ -25,7 +25,7 @@ import { Market, Position, useMarketStore } from "@/stores/marketStore";
 import { formatPrice, formatDollars, MARKET_CATEGORIES } from "@/lib/constants";
 import { fetchKalshiMarket, mapKalshiMarket } from "@/lib/kalshi";
 
-export default function TradePage() {
+function TradePageContent() {
   const params = useParams();
   const marketId = params.marketId as string;
 
@@ -326,3 +326,6 @@ function getTimeRemaining(timestamp: number): string {
   if (hours > 0) return `${hours}h ${minutes}m`;
   return `${minutes}m`;
 }
+
+// Export dynamic wrapper to avoid SSR issues with wallet hooks
+export default dynamic(() => Promise.resolve(TradePageContent), { ssr: false });

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { MarketCard } from "@/components/markets/MarketCard";
 import { Market, useMarketStore } from "@/stores/marketStore";
 import { MARKET_CATEGORIES } from "@/lib/constants";
-import { fetchKalshiMarkets, mapKalshiMarket } from "@/lib/kalshi";
+import { fetchKalshiMarkets, mapKalshiMarket, isMultiLegMarket } from "@/lib/kalshi";
 
 const CATEGORY_FILTERS = [
   { key: "all", label: "All Markets" },
@@ -35,6 +35,7 @@ export default function HomePage() {
 
       const mappedMarkets = response.markets
         .filter((m) => m.status === "active")
+        .filter((m) => !isMultiLegMarket(m)) // Filter out multi-leg/parlay markets with unreadable titles
         .map(mapKalshiMarket)
         .filter((m) => m.markPrice > 0)
         .sort((a, b) => b.volume24h - a.volume24h);

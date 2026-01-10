@@ -53,6 +53,24 @@ export async function fetchKalshiMarket(ticker: string): Promise<KalshiMarket> {
   return data.market;
 }
 
+// Check if this is a multi-leg/parlay market that should be filtered out
+export function isMultiLegMarket(km: KalshiMarket): boolean {
+  // Multi-leg markets have titles starting with "yes " repeated, or contain "MULTIGAME" in ticker
+  const ticker = km.ticker?.toUpperCase() || "";
+  const title = km.title || "";
+
+  if (ticker.includes("MULTIGAME") || ticker.includes("MVE")) {
+    return true;
+  }
+
+  // Check if title is just concatenated leg data
+  if (title.startsWith("yes ") && title.includes(",yes ")) {
+    return true;
+  }
+
+  return false;
+}
+
 // Map Kalshi market to our internal format
 export function mapKalshiMarket(km: KalshiMarket) {
   // Determine category from ticker/event
@@ -71,11 +89,24 @@ export function mapKalshiMarket(km: KalshiMarket) {
     return "paused";
   };
 
+  // Clean up title - prefer subtitle if title looks like raw data
+  let title = km.title || km.subtitle || km.ticker;
+
+  // If title starts with "yes " it's likely raw leg data, try subtitle
+  if (title.startsWith("yes ") && km.subtitle) {
+    title = km.subtitle;
+  }
+
+  // If still no good title, try to create one from the ticker
+  if (!title || title.startsWith("yes ")) {
+    title = formatTickerAsTitle(km.ticker);
+  }
+
   return {
     publicKey: km.ticker,
     marketIndex: 0,
     marketId: km.ticker,
-    title: km.title || km.subtitle || km.ticker,
+    title,
     category,
     status: mapStatus(km.status),
     markPrice,
@@ -85,6 +116,21 @@ export function mapKalshiMarket(km: KalshiMarket) {
     expiryTimestamp: new Date(km.expiration_time).getTime() / 1000,
     isSettled: km.status === "settled",
   };
+}
+
+// Convert ticker to readable title as fallback
+function formatTickerAsTitle(ticker: string): string {
+  if (!ticker) return "Unknown Market";
+
+  // Remove common prefixes and clean up
+  let clean = ticker
+    .replace(/^KX/, "")
+    .replace(/-\d+[A-Z]*$/, "") // Remove trailing IDs
+    .replace(/-/g, " ")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2") // Split camelCase
+    .replace(/([a-z])([A-Z])/g, "$1 $2");
+
+  return clean || ticker;
 }
 
 function detectCategory(ticker: string): string {

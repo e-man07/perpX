@@ -6,6 +6,16 @@ import { Market, useMarketStore } from "@/stores/marketStore";
 import { MARKET_CATEGORIES } from "@/lib/constants";
 import { fetchKalshiMarkets, mapKalshiMarket } from "@/lib/kalshi";
 
+const CATEGORY_FILTERS = [
+  { key: "all", label: "All Markets" },
+  { key: "FedRates", label: "Fed Rates" },
+  { key: "Election", label: "Elections" },
+  { key: "Crypto", label: "Crypto" },
+  { key: "Sports", label: "Sports" },
+  { key: "Economics", label: "Economics" },
+  { key: "Weather", label: "Weather" },
+];
+
 export default function HomePage() {
   const { markets, setMarkets, setLoading, setError } = useMarketStore();
   const [filter, setFilter] = useState<string>("all");
@@ -21,19 +31,16 @@ export default function HomePage() {
     setLoading(true);
 
     try {
-      // Fetch markets from Kalshi API
       const response = await fetchKalshiMarkets({ limit: 100 });
 
-      // Map to our format and filter for active markets with activity
       const mappedMarkets = response.markets
         .filter((m) => m.status === "active")
         .map(mapKalshiMarket)
-        .filter((m) => m.markPrice > 0) // Only markets with prices
-        .sort((a, b) => b.volume24h - a.volume24h); // Sort by volume
+        .filter((m) => m.markPrice > 0)
+        .sort((a, b) => b.volume24h - a.volume24h);
 
       setMarkets(mappedMarkets);
 
-      // Calculate totals
       const totals = mappedMarkets.reduce(
         (acc, m) => ({
           volume24h: acc.volume24h + m.volume24h,
@@ -53,8 +60,6 @@ export default function HomePage() {
 
   useEffect(() => {
     loadMarkets();
-
-    // Refresh every 30 seconds
     const interval = setInterval(loadMarkets, 30000);
     return () => clearInterval(interval);
   }, [loadMarkets]);
@@ -68,112 +73,175 @@ export default function HomePage() {
     return matchesCategory && matchesSearch;
   });
 
+  const formatStatValue = (value: number): string => {
+    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+    if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
+    return value.toLocaleString();
+  };
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="relative min-h-screen">
+      {/* Grid overlay for ambiance */}
+      <div className="grid-overlay" />
+
       {/* Hero Section */}
-      <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold mb-4">
-          Trade Predictions with{" "}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-500">
-            Up to 40x Leverage
-          </span>
-        </h1>
-        <p className="text-gray-400 text-lg max-w-2xl mx-auto">
-          Long or short any prediction market outcome. Forced expiry, no funding
-          rates, and real Kalshi market integration.
-        </p>
-      </div>
+      <section className="relative pt-16 pb-12 overflow-hidden">
+        {/* Ambient glow */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-kalshi/5 blur-[120px] rounded-full pointer-events-none" />
 
-      {/* Stats Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-4 text-center">
-          <div className="text-2xl font-bold text-white">
-            ${totalStats.volume24h >= 1000000
-              ? `${(totalStats.volume24h / 1000000).toFixed(1)}M`
-              : totalStats.volume24h >= 1000
-              ? `${(totalStats.volume24h / 1000).toFixed(1)}K`
-              : totalStats.volume24h.toLocaleString()}
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-50 border border-border mb-6">
+              <span className="status-dot status-active" />
+              <span className="text-sm text-text-secondary">
+                Live on Solana Devnet
+              </span>
+            </div>
+
+            <h1 className="text-5xl md:text-6xl font-bold mb-6 leading-tight">
+              Trade Predictions with{" "}
+              <span className="gradient-text-green">Up to 40x Leverage</span>
+            </h1>
+
+            <p className="text-xl text-text-secondary max-w-2xl mx-auto leading-relaxed">
+              Long or short any prediction market outcome. Forced expiry, no
+              funding rates, and real Kalshi market integration.
+            </p>
           </div>
-          <div className="text-sm text-gray-400">24h Volume</div>
-        </div>
-        <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-4 text-center">
-          <div className="text-2xl font-bold text-white">
-            ${totalStats.openInterest >= 1000000
-              ? `${(totalStats.openInterest / 1000000).toFixed(1)}M`
-              : totalStats.openInterest >= 1000
-              ? `${(totalStats.openInterest / 1000).toFixed(1)}K`
-              : totalStats.openInterest.toLocaleString()}
+
+          {/* Stats Bar */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+            <div className="stat-card text-center">
+              <div className="text-3xl font-bold text-white font-mono mb-1">
+                ${formatStatValue(totalStats.volume24h)}
+              </div>
+              <div className="text-sm text-text-muted">24h Volume</div>
+            </div>
+            <div className="stat-card text-center">
+              <div className="text-3xl font-bold text-white font-mono mb-1">
+                ${formatStatValue(totalStats.openInterest)}
+              </div>
+              <div className="text-sm text-text-muted">Open Interest</div>
+            </div>
+            <div className="stat-card text-center">
+              <div className="text-3xl font-bold text-white font-mono mb-1">
+                {markets.length}
+              </div>
+              <div className="text-sm text-text-muted">Active Markets</div>
+            </div>
+            <div className="stat-card text-center">
+              <div className="text-3xl font-bold text-kalshi font-mono mb-1">
+                40x
+              </div>
+              <div className="text-sm text-text-muted">Max Leverage</div>
+            </div>
           </div>
-          <div className="text-sm text-gray-400">Open Interest</div>
         </div>
-        <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-4 text-center">
-          <div className="text-2xl font-bold text-white">{markets.length}</div>
-          <div className="text-sm text-gray-400">Active Markets</div>
-        </div>
-        <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-4 text-center">
-          <div className="text-2xl font-bold text-white">40x</div>
-          <div className="text-sm text-gray-400">Max Leverage</div>
-        </div>
-      </div>
+      </section>
 
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
-        {/* Search */}
-        <div className="flex-1">
-          <input
-            type="text"
-            placeholder="Search markets..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-gray-800/50 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:border-purple-500 focus:outline-none"
-          />
-        </div>
-
-        {/* Category Filter */}
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => setFilter("all")}
-            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-              filter === "all"
-                ? "bg-purple-500 text-white"
-                : "bg-gray-800/50 text-gray-400 hover:text-white border border-gray-700"
-            }`}
-          >
-            All
-          </button>
-          {Object.entries(MARKET_CATEGORIES).map(([key, value]) => (
-            <button
-              key={key}
-              onClick={() => setFilter(key)}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                filter === key
-                  ? `${value.color} text-white`
-                  : "bg-gray-800/50 text-gray-400 hover:text-white border border-gray-700"
-              }`}
+      {/* Markets Section */}
+      <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+        {/* Search and Filters */}
+        <div className="flex flex-col lg:flex-row gap-4 mb-8">
+          {/* Search */}
+          <div className="flex-1 relative">
+            <svg
+              className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
             >
-              {value.label}
-            </button>
-          ))}
-        </div>
-      </div>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.5}
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
+            </svg>
+            <input
+              type="text"
+              placeholder="Search markets..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input-dark pl-12"
+            />
+          </div>
 
-      {/* Markets Grid */}
-      {loading ? (
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500 mx-auto"></div>
-          <p className="text-gray-400 mt-4">Loading markets...</p>
+          {/* Category Filters */}
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 lg:pb-0">
+            {CATEGORY_FILTERS.map((cat) => (
+              <button
+                key={cat.key}
+                onClick={() => setFilter(cat.key)}
+                className={`px-4 py-2.5 rounded-lg font-medium text-sm whitespace-nowrap transition-all
+                          ${
+                            filter === cat.key
+                              ? "bg-kalshi text-black"
+                              : "bg-surface-50 text-text-secondary hover:text-white border border-border hover:border-border-hover"
+                          }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
         </div>
-      ) : filteredMarkets.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-gray-400">No markets found</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredMarkets.map((market) => (
-            <MarketCard key={market.publicKey} market={market} />
-          ))}
-        </div>
-      )}
+
+        {/* Markets Grid */}
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <div className="relative w-16 h-16">
+              <div className="absolute inset-0 rounded-full border-2 border-kalshi/20" />
+              <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-kalshi animate-spin" />
+            </div>
+            <p className="text-text-muted mt-4">Loading markets...</p>
+          </div>
+        ) : filteredMarkets.length === 0 ? (
+          <div className="glass-card rounded-2xl p-12 text-center">
+            <div className="w-16 h-16 bg-surface-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <svg
+                className="w-8 h-8 text-text-muted"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.5}
+                  d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+            </div>
+            <h3 className="text-lg font-semibold text-white mb-2">
+              No markets found
+            </h3>
+            <p className="text-text-muted">
+              Try adjusting your search or filter criteria
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredMarkets.map((market, index) => (
+              <div
+                key={market.publicKey}
+                className="animate-fade-in"
+                style={{ animationDelay: `${index * 50}ms` }}
+              >
+                <MarketCard market={market} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Bottom CTA */}
+        {!loading && filteredMarkets.length > 0 && (
+          <div className="text-center mt-12">
+            <p className="text-text-muted text-sm">
+              Showing {filteredMarkets.length} of {markets.length} markets
+            </p>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

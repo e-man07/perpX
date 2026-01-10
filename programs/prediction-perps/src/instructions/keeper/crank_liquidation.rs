@@ -91,15 +91,15 @@ pub struct CheckLiquidation<'info> {
         seeds = [GlobalConfig::SEED_PREFIX],
         bump = config.bump
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Market
     #[account(has_one = config @ PredictionPerpsError::InvalidParameter)]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 
     /// Position to check
     #[account(has_one = market @ PredictionPerpsError::InvalidParameter)]
-    pub position: Account<'info, Position>,
+    pub position: Box<Account<'info, Position>>,
 }
 
 #[derive(Accounts)]
@@ -113,14 +113,14 @@ pub struct UpdateMarkPrice<'info> {
         bump = config.bump,
         has_one = authority @ PredictionPerpsError::Unauthorized
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Market to update
     #[account(
         mut,
         has_one = config @ PredictionPerpsError::InvalidParameter
     )]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 }
 
 /// Liquidation status returned by check_liquidation

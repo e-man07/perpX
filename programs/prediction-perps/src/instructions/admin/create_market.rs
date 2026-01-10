@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{Mint, Token, TokenAccount};
+use anchor_spl::token::{Mint, Token};
+use anchor_spl::token_interface::TokenAccount;
 
 use crate::errors::PredictionPerpsError;
 use crate::state::{GlobalConfig, Market, MarketCategory, MarketStatus};
@@ -69,7 +70,7 @@ pub fn create_market(ctx: Context<CreateMarket>, params: CreateMarketParams) -> 
 
     // Validate title length
     require!(
-        params.title.len() <= 64,
+        params.title.len() <= 48,
         PredictionPerpsError::InvalidParameter
     );
 
@@ -88,7 +89,7 @@ pub fn create_market(ctx: Context<CreateMarket>, params: CreateMarketParams) -> 
     market.market_id = market_id_bytes;
 
     // Copy title
-    let mut title_bytes = [0u8; 64];
+    let mut title_bytes = [0u8; 48];
     let title_bytes_src = params.title.as_bytes();
     title_bytes[..title_bytes_src.len()].copy_from_slice(title_bytes_src);
     market.title = title_bytes;
@@ -162,7 +163,7 @@ pub struct CreateMarket<'info> {
         bump = config.bump,
         has_one = authority @ PredictionPerpsError::Unauthorized
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// New market account
     #[account(
@@ -172,7 +173,7 @@ pub struct CreateMarket<'info> {
         seeds = [Market::SEED_PREFIX, config.total_markets.to_le_bytes().as_ref()],
         bump
     )]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 
     /// Market collateral vault
     #[account(
@@ -183,7 +184,7 @@ pub struct CreateMarket<'info> {
         seeds = [Market::VAULT_SEED, config.total_markets.to_le_bytes().as_ref()],
         bump
     )]
-    pub market_vault: Account<'info, TokenAccount>,
+    pub market_vault: InterfaceAccount<'info, TokenAccount>,
 
     /// Collateral mint
     #[account(address = config.collateral_mint)]

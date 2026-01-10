@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token::{self, Token, Transfer};
+use anchor_spl::token_interface::TokenAccount;
+
 
 use crate::errors::PredictionPerpsError;
 use crate::state::{
@@ -189,14 +191,14 @@ pub struct AutoDeleverage<'info> {
         seeds = [GlobalConfig::SEED_PREFIX],
         bump = config.bump
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Market
     #[account(
         mut,
         has_one = config @ PredictionPerpsError::InvalidParameter
     )]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 
     /// Bankrupt position (underwater)
     #[account(
@@ -204,21 +206,21 @@ pub struct AutoDeleverage<'info> {
         has_one = market @ PredictionPerpsError::InvalidParameter,
         close = keeper
     )]
-    pub bankrupt_position: Account<'info, Position>,
+    pub bankrupt_position: Box<Account<'info, Position>>,
 
     /// Counterparty position (profitable, opposite side)
     #[account(
         mut,
         has_one = market @ PredictionPerpsError::InvalidParameter
     )]
-    pub counterparty_position: Account<'info, Position>,
+    pub counterparty_position: Box<Account<'info, Position>>,
 
     /// Insurance fund (must be empty for ADL to trigger)
     #[account(
         seeds = [InsuranceFund::SEED_PREFIX],
         bump = insurance_fund.bump
     )]
-    pub insurance_fund: Account<'info, InsuranceFund>,
+    pub insurance_fund: Box<Account<'info, InsuranceFund>>,
 
     /// Market vault
     #[account(
@@ -226,14 +228,14 @@ pub struct AutoDeleverage<'info> {
         seeds = [Market::VAULT_SEED, market.market_index.to_le_bytes().as_ref()],
         bump = market.vault_bump
     )]
-    pub market_vault: Account<'info, TokenAccount>,
+    pub market_vault: InterfaceAccount<'info, TokenAccount>,
 
     /// Counterparty's collateral account
     #[account(
         mut,
         constraint = counterparty_collateral.mint == config.collateral_mint @ PredictionPerpsError::InvalidCollateralMint
     )]
-    pub counterparty_collateral: Account<'info, TokenAccount>,
+    pub counterparty_collateral: InterfaceAccount<'info, TokenAccount>,
 
     /// Token program
     pub token_program: Program<'info, Token>,

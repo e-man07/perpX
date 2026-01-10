@@ -146,14 +146,14 @@ pub struct SettleMarket<'info> {
         bump = config.bump,
         has_one = authority @ PredictionPerpsError::Unauthorized
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Market to settle
     #[account(
         mut,
         has_one = config @ PredictionPerpsError::InvalidParameter
     )]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 }
 
 #[derive(Accounts)]
@@ -167,14 +167,14 @@ pub struct PauseMarket<'info> {
         bump = config.bump,
         has_one = authority @ PredictionPerpsError::Unauthorized
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Market to pause/unpause
     #[account(
         mut,
         has_one = config @ PredictionPerpsError::InvalidParameter
     )]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 }
 
 #[derive(Accounts)]
@@ -184,7 +184,7 @@ pub struct ExpireMarket<'info> {
 
     /// Market to expire
     #[account(mut)]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 }
 
 /// Event emitted when market is settled

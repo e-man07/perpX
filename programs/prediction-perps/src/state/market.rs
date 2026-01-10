@@ -46,7 +46,7 @@ pub struct Market {
     /// Market category
     pub category: MarketCategory,
     /// Human-readable title (stored as fixed bytes)
-    pub title: [u8; 64],
+    pub title: [u8; 48],
 
     // Timing
     /// Market creation timestamp
@@ -108,7 +108,7 @@ pub struct Market {
     pub position_count: u32,
 
     /// Reserved for future use
-    pub _reserved: [u8; 64],
+    pub _reserved: [u8; 8],
 }
 
 impl Market {
@@ -117,7 +117,7 @@ impl Market {
         4 +   // market_index
         32 +  // market_id
         1 +   // category
-        64 +  // title
+        48 +  // title
         8 +   // created_at
         8 +   // expiry_timestamp
         8 +   // settlement_delay
@@ -141,7 +141,7 @@ impl Market {
         1 +   // vault_bump
         1 +   // bump
         4 +   // position_count
-        64;   // reserved
+        8;   // reserved
 
     pub const SEED_PREFIX: &'static [u8] = b"market";
     pub const VAULT_SEED: &'static [u8] = b"market_vault";

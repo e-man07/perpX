@@ -7,7 +7,7 @@ pub mod utils;
 
 use instructions::*;
 
-declare_id!("5F46h2vPJKoZqdVH743jyeASxhcpVS7GjLnbft9rUgCj");
+declare_id!("92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk");
 
 #[program]
 pub mod prediction_perps {
@@ -15,12 +15,17 @@ pub mod prediction_perps {
 
     // ============== Admin Instructions ==============
 
-    /// Initialize the protocol with global configuration
-    pub fn initialize_protocol(
-        ctx: Context<InitializeProtocol>,
+    /// Initialize the protocol global configuration (Step 1)
+    pub fn initialize_config(
+        ctx: Context<InitializeConfig>,
         params: InitializeProtocolParams,
     ) -> Result<()> {
-        instructions::admin::initialize::initialize_protocol(ctx, params)
+        instructions::admin::initialize::initialize_config(ctx, params)
+    }
+
+    /// Initialize the insurance fund (Step 2)
+    pub fn initialize_insurance_fund(ctx: Context<InitializeInsuranceFund>) -> Result<()> {
+        instructions::admin::initialize::initialize_insurance_fund(ctx)
     }
 
     /// Create a new prediction market

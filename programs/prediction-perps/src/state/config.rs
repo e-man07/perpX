@@ -44,7 +44,7 @@ pub struct GlobalConfig {
     pub bump: u8,
 
     /// Reserved space for future upgrades
-    pub _reserved: [u8; 128],
+    pub _reserved: [u8; 8],
 }
 
 impl GlobalConfig {
@@ -65,7 +65,7 @@ impl GlobalConfig {
         16 + // total_volume
         1 +  // paused
         1 +  // bump
-        128; // reserved
+        8; // reserved
 
     pub const SEED_PREFIX: &'static [u8] = b"global_config";
 }

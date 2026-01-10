@@ -71,7 +71,7 @@ pub struct Position {
     pub bump: u8,
 
     /// Reserved for future use
-    pub _reserved: [u8; 32],
+    pub _reserved: [u8; 8],
 }
 
 impl Position {
@@ -94,7 +94,7 @@ impl Position {
         8 +   // opened_at
         8 +   // last_updated_at
         1 +   // bump
-        32;   // reserved
+        8;   // reserved
 
     pub const SEED_PREFIX: &'static [u8] = b"position";
 

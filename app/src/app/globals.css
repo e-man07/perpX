@@ -1,0 +1,451 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================
+   PREDICTION PERPS - DARK TRADING TERMINAL
+   ========================================== */
+
+@layer base {
+  :root {
+    --kalshi-green: #00D632;
+    --kalshi-green-dim: rgba(0, 214, 50, 0.1);
+    --background: #000000;
+    --foreground: #ffffff;
+    --surface: #0A0A0A;
+    --border: #1F1F1F;
+    --text-secondary: #A0A0A0;
+    --text-muted: #606060;
+    --profit: #00D632;
+    --loss: #FF3B3B;
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-black text-white;
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+    background-color: #000000;
+    min-height: 100vh;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #2A2A2A;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3A3A3A;
+  }
+
+  /* Selection styling */
+  ::selection {
+    background: rgba(0, 214, 50, 0.3);
+    color: white;
+  }
+}
+
+@layer components {
+  /* Glass card effect */
+  .glass-card {
+    @apply relative overflow-hidden;
+    background: linear-gradient(
+      135deg,
+      rgba(26, 26, 26, 0.9) 0%,
+      rgba(10, 10, 10, 0.95) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow:
+      0 4px 24px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .glass-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(0, 214, 50, 0.3) 50%,
+      transparent 100%
+    );
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .glass-card:hover::before {
+    opacity: 1;
+  }
+
+  /* Trading card with glow */
+  .trading-card {
+    @apply glass-card rounded-xl p-4;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .trading-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(0, 214, 50, 0.2);
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.6),
+      0 0 20px rgba(0, 214, 50, 0.1);
+  }
+
+  /* Stat card with subtle animation */
+  .stat-card {
+    @apply relative overflow-hidden rounded-xl p-4;
+    background: linear-gradient(
+      180deg,
+      rgba(26, 26, 26, 0.6) 0%,
+      rgba(10, 10, 10, 0.8) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.03);
+  }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(0, 214, 50, 0.05) 0%,
+      transparent 70%
+    );
+    pointer-events: none;
+  }
+
+  /* Input styling */
+  .input-dark {
+    @apply w-full bg-surface-100 border border-border rounded-lg px-4 py-3 text-white
+           placeholder-text-muted focus:outline-none transition-all duration-200;
+  }
+
+  .input-dark:focus {
+    border-color: var(--kalshi-green);
+    box-shadow: 0 0 0 3px rgba(0, 214, 50, 0.1);
+  }
+
+  /* Button variants */
+  .btn-primary {
+    @apply relative overflow-hidden px-6 py-3 rounded-lg font-semibold text-black
+           bg-kalshi transition-all duration-200;
+  }
+
+  .btn-primary:hover {
+    @apply bg-kalshi-400;
+    box-shadow: 0 0 20px rgba(0, 214, 50, 0.4);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-secondary {
+    @apply px-6 py-3 rounded-lg font-semibold text-text-secondary
+           bg-surface-50 border border-border transition-all duration-200;
+  }
+
+  .btn-secondary:hover {
+    @apply text-white border-border-hover bg-surface-100;
+  }
+
+  /* Side toggle buttons */
+  .side-toggle {
+    @apply flex-1 py-3 rounded-lg font-semibold transition-all duration-200;
+  }
+
+  .side-toggle-long {
+    @apply text-text-muted;
+  }
+
+  .side-toggle-long.active {
+    @apply text-black bg-profit;
+    box-shadow: 0 0 15px rgba(0, 214, 50, 0.4);
+  }
+
+  .side-toggle-short {
+    @apply text-text-muted;
+  }
+
+  .side-toggle-short.active {
+    @apply text-white bg-loss;
+    box-shadow: 0 0 15px rgba(255, 59, 59, 0.4);
+  }
+
+  /* Category badges */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium;
+  }
+
+  .badge-fed { @apply bg-blue-500/20 text-blue-400 border border-blue-500/30; }
+  .badge-election { @apply bg-red-500/20 text-red-400 border border-red-500/30; }
+  .badge-crypto { @apply bg-amber-500/20 text-amber-400 border border-amber-500/30; }
+  .badge-sports { @apply bg-emerald-500/20 text-emerald-400 border border-emerald-500/30; }
+  .badge-economics { @apply bg-purple-500/20 text-purple-400 border border-purple-500/30; }
+  .badge-weather { @apply bg-cyan-500/20 text-cyan-400 border border-cyan-500/30; }
+  .badge-custom { @apply bg-surface-50 text-text-secondary border border-border; }
+
+  /* Price display */
+  .price-display {
+    @apply font-mono text-3xl font-bold tracking-tight;
+  }
+
+  .price-positive {
+    @apply text-profit;
+    text-shadow: 0 0 20px rgba(0, 214, 50, 0.3);
+  }
+
+  .price-negative {
+    @apply text-loss;
+    text-shadow: 0 0 20px rgba(255, 59, 59, 0.3);
+  }
+
+  /* Leverage slider */
+  .leverage-slider {
+    @apply w-full h-2 rounded-full appearance-none cursor-pointer;
+    background: linear-gradient(
+      90deg,
+      rgba(0, 214, 50, 0.3) 0%,
+      rgba(255, 184, 0, 0.3) 50%,
+      rgba(255, 59, 59, 0.3) 100%
+    );
+  }
+
+  .leverage-slider::-webkit-slider-thumb {
+    @apply appearance-none w-5 h-5 rounded-full cursor-pointer;
+    background: var(--kalshi-green);
+    box-shadow:
+      0 0 10px var(--kalshi-green),
+      0 2px 8px rgba(0, 0, 0, 0.4);
+    border: 2px solid white;
+    transition: transform 0.15s ease;
+  }
+
+  .leverage-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  .leverage-slider::-moz-range-thumb {
+    @apply w-5 h-5 rounded-full cursor-pointer border-0;
+    background: var(--kalshi-green);
+    box-shadow: 0 0 10px var(--kalshi-green);
+    border: 2px solid white;
+  }
+
+  /* Table styling */
+  .data-table {
+    @apply w-full;
+  }
+
+  .data-table thead {
+    @apply bg-surface-100;
+  }
+
+  .data-table th {
+    @apply px-4 py-3 text-left text-xs font-medium text-text-muted uppercase tracking-wider;
+  }
+
+  .data-table tbody tr {
+    @apply border-t border-border transition-colors;
+  }
+
+  .data-table tbody tr:hover {
+    @apply bg-surface-100;
+  }
+
+  .data-table td {
+    @apply px-4 py-4 text-sm;
+  }
+
+  /* Skeleton loading */
+  .skeleton {
+    @apply relative overflow-hidden bg-surface-100 rounded;
+  }
+
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.03) 50%,
+      transparent 100%
+    );
+    animation: shimmer 1.5s infinite;
+  }
+
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  /* Toast notifications */
+  .toast {
+    @apply fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-card
+           animate-slide-down backdrop-blur-sm;
+  }
+
+  .toast-success {
+    @apply bg-profit/90 text-black;
+    box-shadow: 0 0 20px rgba(0, 214, 50, 0.3);
+  }
+
+  .toast-error {
+    @apply bg-loss/90 text-white;
+    box-shadow: 0 0 20px rgba(255, 59, 59, 0.3);
+  }
+
+  /* Floating label effect */
+  .floating-label {
+    @apply absolute left-4 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none
+           transition-all duration-200;
+  }
+
+  .floating-label.active {
+    @apply top-0 left-3 text-xs bg-surface px-1 text-kalshi;
+  }
+
+  /* Glow effects */
+  .glow-green {
+    box-shadow: 0 0 30px rgba(0, 214, 50, 0.2);
+  }
+
+  .glow-red {
+    box-shadow: 0 0 30px rgba(255, 59, 59, 0.2);
+  }
+
+  /* Mini chart styling */
+  .mini-chart {
+    @apply w-20 h-10 rounded overflow-hidden;
+    background: linear-gradient(180deg, rgba(0, 214, 50, 0.1) 0%, transparent 100%);
+  }
+
+  /* Status indicator */
+  .status-dot {
+    @apply w-2 h-2 rounded-full;
+  }
+
+  .status-active {
+    @apply bg-profit;
+    animation: pulse-glow 2s infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(0, 214, 50, 0.4);
+    }
+    50% {
+      box-shadow: 0 0 0 6px rgba(0, 214, 50, 0);
+    }
+  }
+
+  /* Grid background overlay */
+  .grid-overlay {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0, 214, 50, 0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 214, 50, 0.02) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Gradient text */
+  .gradient-text-green {
+    @apply text-transparent bg-clip-text;
+    background-image: linear-gradient(135deg, #00D632 0%, #00FF41 50%, #00D632 100%);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Backdrop blur variants */
+  .backdrop-blur-xs {
+    backdrop-filter: blur(2px);
+  }
+
+  /* Custom focus ring */
+  .focus-ring-green:focus {
+    @apply outline-none;
+    box-shadow: 0 0 0 3px rgba(0, 214, 50, 0.2);
+  }
+
+  /* Transition presets */
+  .transition-fast {
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .transition-smooth {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Hide scrollbar but keep functionality */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Wallet adapter button overrides */
+.wallet-adapter-button {
+  @apply !bg-kalshi !text-black !font-semibold !rounded-lg !h-11 !px-5;
+  transition: all 0.2s ease !important;
+}
+
+.wallet-adapter-button:not([disabled]):hover {
+  @apply !bg-kalshi-400;
+  box-shadow: 0 0 20px rgba(0, 214, 50, 0.4) !important;
+}
+
+.wallet-adapter-modal-wrapper {
+  @apply !bg-surface-100;
+}
+
+.wallet-adapter-modal-container {
+  @apply !bg-black/80 !backdrop-blur-sm;
+}
+
+.wallet-adapter-modal-title {
+  @apply !text-white;
+}
+
+.wallet-adapter-modal-list li {
+  @apply !bg-surface-50;
+}
+
+.wallet-adapter-modal-list li:hover {
+  @apply !bg-surface-100;
+}

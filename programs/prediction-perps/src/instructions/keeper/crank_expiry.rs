@@ -50,7 +50,7 @@ pub struct CrankExpiry<'info> {
 
     /// Market to crank
     #[account(mut)]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 }
 
 /// Event emitted when market expiry is cranked

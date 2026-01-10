@@ -158,7 +158,7 @@ pub struct UpdateConfig<'info> {
         bump = config.bump,
         has_one = authority @ PredictionPerpsError::Unauthorized
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 }
 
 #[derive(Accounts)]
@@ -177,7 +177,7 @@ pub struct TransferAuthority<'info> {
         bump = config.bump,
         has_one = authority @ PredictionPerpsError::Unauthorized
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 }
 
 #[derive(Accounts)]
@@ -196,7 +196,7 @@ pub struct UpdateTreasury<'info> {
         bump = config.bump,
         has_one = authority @ PredictionPerpsError::Unauthorized
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 }
 
 /// Event emitted when config is updated

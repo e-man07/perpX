@@ -53,7 +53,7 @@ pub struct UserAccount {
     pub bump: u8,
 
     /// Reserved for future use
-    pub _reserved: [u8; 64],
+    pub _reserved: [u8; 32],
 }
 
 impl UserAccount {
@@ -75,7 +75,7 @@ impl UserAccount {
         8 +   // created_at
         8 +   // last_activity
         1 +   // bump
-        64;   // reserved
+        32;   // reserved
 
     pub const SEED_PREFIX: &'static [u8] = b"user_account";
     pub const DEFAULT_MAX_POSITIONS: u32 = 10;

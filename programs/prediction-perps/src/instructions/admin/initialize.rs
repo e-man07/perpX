@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{Mint, Token, TokenAccount};
+use anchor_spl::token::{Mint, Token};
+use anchor_spl::token_interface::TokenAccount;
 
 use crate::errors::PredictionPerpsError;
 use crate::state::{GlobalConfig, InsuranceFund};
@@ -25,9 +26,9 @@ pub struct InitializeProtocolParams {
     pub liquidation_threshold_bps: u16,
 }
 
-/// Initialize the protocol with global configuration
-pub fn initialize_protocol(
-    ctx: Context<InitializeProtocol>,
+/// Initialize the protocol global configuration (Step 1)
+pub fn initialize_config(
+    ctx: Context<InitializeConfig>,
     params: InitializeProtocolParams,
 ) -> Result<()> {
     // Validate parameters
@@ -52,7 +53,7 @@ pub fn initialize_protocol(
     let config = &mut ctx.accounts.config;
     config.authority = ctx.accounts.authority.key();
     config.treasury = ctx.accounts.treasury.key();
-    config.insurance_fund = ctx.accounts.insurance_fund.key();
+    config.insurance_fund = Pubkey::default(); // Will be set in step 2
     config.collateral_mint = ctx.accounts.collateral_mint.key();
     config.taker_fee_bps = params.taker_fee_bps;
     config.maker_fee_bps = params.maker_fee_bps;
@@ -66,6 +67,16 @@ pub fn initialize_protocol(
     config.total_volume = 0;
     config.paused = false;
     config.bump = ctx.bumps.config;
+
+    msg!("Config initialized with max leverage: {}", params.max_leverage);
+    Ok(())
+}
+
+/// Initialize the insurance fund (Step 2)
+pub fn initialize_insurance_fund(ctx: Context<InitializeInsuranceFund>) -> Result<()> {
+    // Update config with insurance fund reference
+    let config = &mut ctx.accounts.config;
+    config.insurance_fund = ctx.accounts.insurance_fund.key();
 
     // Initialize insurance fund
     let insurance_fund = &mut ctx.accounts.insurance_fund;
@@ -81,12 +92,12 @@ pub fn initialize_protocol(
     insurance_fund.largest_payout = 0;
     insurance_fund.bump = ctx.bumps.insurance_fund;
 
-    msg!("Protocol initialized with max leverage: {}", params.max_leverage);
+    msg!("Insurance fund initialized");
     Ok(())
 }
 
 #[derive(Accounts)]
-pub struct InitializeProtocol<'info> {
+pub struct InitializeConfig<'info> {
     /// Protocol authority (admin)
     #[account(mut)]
     pub authority: Signer<'info>,
@@ -99,7 +110,33 @@ pub struct InitializeProtocol<'info> {
         seeds = [GlobalConfig::SEED_PREFIX],
         bump
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
+
+    /// Treasury account for protocol fees
+    /// CHECK: This is just a destination account for fees
+    pub treasury: UncheckedAccount<'info>,
+
+    /// Collateral token mint (USDC)
+    pub collateral_mint: Account<'info, Mint>,
+
+    /// System program
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct InitializeInsuranceFund<'info> {
+    /// Protocol authority (admin)
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    /// Global configuration (must exist)
+    #[account(
+        mut,
+        seeds = [GlobalConfig::SEED_PREFIX],
+        bump = config.bump,
+        has_one = authority @ PredictionPerpsError::Unauthorized
+    )]
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Insurance fund account (PDA)
     #[account(
@@ -109,7 +146,7 @@ pub struct InitializeProtocol<'info> {
         seeds = [InsuranceFund::SEED_PREFIX],
         bump
     )]
-    pub insurance_fund: Account<'info, InsuranceFund>,
+    pub insurance_fund: Box<Account<'info, InsuranceFund>>,
 
     /// Insurance fund vault token account
     #[account(
@@ -120,13 +157,10 @@ pub struct InitializeProtocol<'info> {
         seeds = [InsuranceFund::VAULT_SEED],
         bump
     )]
-    pub insurance_vault: Account<'info, TokenAccount>,
+    pub insurance_vault: InterfaceAccount<'info, TokenAccount>,
 
-    /// Treasury account for protocol fees
-    /// CHECK: This is just a destination account for fees
-    pub treasury: UncheckedAccount<'info>,
-
-    /// Collateral token mint (USDC)
+    /// Collateral token mint
+    #[account(address = config.collateral_mint)]
     pub collateral_mint: Account<'info, Mint>,
 
     /// System program

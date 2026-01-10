@@ -1,4 +1,5 @@
 [toolchain]
+anchor_version = "0.30.1"
 package_manager = "yarn"
 
 [features]
@@ -6,13 +7,16 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-prediction_perps = "5F46h2vPJKoZqdVH743jyeASxhcpVS7GjLnbft9rUgCj"
+prediction_perps = "92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk"
+
+[programs.devnet]
+prediction_perps = "92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "localnet"
+cluster = "devnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]

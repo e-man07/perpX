@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token::{self, Token, Transfer};
+use anchor_spl::token_interface::TokenAccount;
+
 
 use crate::errors::PredictionPerpsError;
 use crate::state::{GlobalConfig, Market, Position, PositionClosed, PositionSide};
@@ -174,14 +176,14 @@ pub struct ClosePosition<'info> {
         seeds = [GlobalConfig::SEED_PREFIX],
         bump = config.bump
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Market
     #[account(
         mut,
         has_one = config @ PredictionPerpsError::InvalidParameter
     )]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 
     /// Position to close
     #[account(
@@ -192,14 +194,14 @@ pub struct ClosePosition<'info> {
         has_one = market @ PredictionPerpsError::InvalidParameter,
         close = owner
     )]
-    pub position: Account<'info, Position>,
+    pub position: Box<Account<'info, Position>>,
 
     /// User's collateral token account
     #[account(
         mut,
         constraint = user_collateral.mint == config.collateral_mint @ PredictionPerpsError::InvalidCollateralMint
     )]
-    pub user_collateral: Account<'info, TokenAccount>,
+    pub user_collateral: InterfaceAccount<'info, TokenAccount>,
 
     /// Market vault
     #[account(
@@ -207,7 +209,7 @@ pub struct ClosePosition<'info> {
         seeds = [Market::VAULT_SEED, market.market_index.to_le_bytes().as_ref()],
         bump = market.vault_bump
     )]
-    pub market_vault: Account<'info, TokenAccount>,
+    pub market_vault: InterfaceAccount<'info, TokenAccount>,
 
     /// Token program
     pub token_program: Program<'info, Token>,

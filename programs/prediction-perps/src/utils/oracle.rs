@@ -3,7 +3,7 @@ use anchor_lang::prelude::*;
 use crate::errors::PredictionPerpsError;
 
 /// Oracle type supported by the protocol
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum OracleType {
     #[default]
     Admin, // Admin-set prices (default for MVP)

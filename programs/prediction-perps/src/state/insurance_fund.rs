@@ -33,7 +33,7 @@ pub struct InsuranceFund {
     pub bump: u8,
 
     /// Reserved for future use
-    pub _reserved: [u8; 64],
+    pub _reserved: [u8; 8],
 }
 
 impl InsuranceFund {
@@ -49,7 +49,7 @@ impl InsuranceFund {
         4 +   // total_payout_count
         8 +   // largest_payout
         1 +   // bump
-        64;   // reserved
+        8;   // reserved
 
     pub const SEED_PREFIX: &'static [u8] = b"insurance_fund";
     pub const VAULT_SEED: &'static [u8] = b"insurance_vault";

@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token::{self, Token, Transfer};
+use anchor_spl::token_interface::TokenAccount;
+
 
 use crate::errors::PredictionPerpsError;
 use crate::state::{
@@ -203,14 +205,14 @@ pub struct Liquidate<'info> {
         seeds = [GlobalConfig::SEED_PREFIX],
         bump = config.bump
     )]
-    pub config: Account<'info, GlobalConfig>,
+    pub config: Box<Account<'info, GlobalConfig>>,
 
     /// Market
     #[account(
         mut,
         has_one = config @ PredictionPerpsError::InvalidParameter
     )]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
 
     /// Position to liquidate
     #[account(
@@ -219,7 +221,7 @@ pub struct Liquidate<'info> {
         constraint = position.owner == owner.key() @ PredictionPerpsError::InvalidParameter,
         close = liquidator
     )]
-    pub position: Account<'info, Position>,
+    pub position: Box<Account<'info, Position>>,
 
     /// Insurance fund
     #[account(
@@ -227,7 +229,7 @@ pub struct Liquidate<'info> {
         seeds = [InsuranceFund::SEED_PREFIX],
         bump = insurance_fund.bump
     )]
-    pub insurance_fund: Account<'info, InsuranceFund>,
+    pub insurance_fund: Box<Account<'info, InsuranceFund>>,
 
     /// Insurance fund vault
     #[account(
@@ -235,7 +237,7 @@ pub struct Liquidate<'info> {
         seeds = [InsuranceFund::VAULT_SEED],
         bump = insurance_fund.vault_bump
     )]
-    pub insurance_vault: Account<'info, TokenAccount>,
+    pub insurance_vault: InterfaceAccount<'info, TokenAccount>,
 
     /// Market vault
     #[account(
@@ -243,21 +245,21 @@ pub struct Liquidate<'info> {
         seeds = [Market::VAULT_SEED, market.market_index.to_le_bytes().as_ref()],
         bump = market.vault_bump
     )]
-    pub market_vault: Account<'info, TokenAccount>,
+    pub market_vault: InterfaceAccount<'info, TokenAccount>,
 
     /// Liquidator's collateral account (receives fee)
     #[account(
         mut,
         constraint = liquidator_collateral.mint == config.collateral_mint @ PredictionPerpsError::InvalidCollateralMint
     )]
-    pub liquidator_collateral: Account<'info, TokenAccount>,
+    pub liquidator_collateral: InterfaceAccount<'info, TokenAccount>,
 
     /// Owner's collateral account (receives remaining)
     #[account(
         mut,
         constraint = owner_collateral.mint == config.collateral_mint @ PredictionPerpsError::InvalidCollateralMint
     )]
-    pub owner_collateral: Account<'info, TokenAccount>,
+    pub owner_collateral: InterfaceAccount<'info, TokenAccount>,
 
     /// Token program
     pub token_program: Program<'info, Token>,

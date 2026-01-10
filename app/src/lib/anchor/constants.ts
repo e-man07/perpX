@@ -1,9 +1,9 @@
 import { PublicKey } from "@solana/web3.js";
 
 // Program ID (deployed to devnet)
-export const PROGRAM_ID = new PublicKey("92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk");
+export const PROGRAM_ID = new PublicKey("C5aeAdDofqXDwf39wPz21DXajvgu993UeghATenu9xyN");
 
-// Devnet USDC mint (use real USDC mint for mainnet)
+// Circle's official Solana devnet USDC mint
 export const USDC_MINT = new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
 
 // PDA Seeds

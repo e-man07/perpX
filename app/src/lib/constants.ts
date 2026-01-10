@@ -2,7 +2,7 @@ import { PublicKey } from "@solana/web3.js";
 
 // Program ID deployed to devnet
 export const PROGRAM_ID = new PublicKey(
-  "92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk"
+  "C5aeAdDofqXDwf39wPz21DXajvgu993UeghATenu9xyN"
 );
 
 // RPC endpoints

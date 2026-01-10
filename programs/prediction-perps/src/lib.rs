@@ -7,7 +7,7 @@ pub mod utils;
 
 use instructions::*;
 
-declare_id!("92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk");
+declare_id!("C5aeAdDofqXDwf39wPz21DXajvgu993UeghATenu9xyN");
 
 #[program]
 pub mod prediction_perps {

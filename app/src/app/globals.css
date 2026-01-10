@@ -432,20 +432,44 @@
 
 .wallet-adapter-modal-wrapper {
   @apply !bg-surface-100;
+  z-index: 9999 !important;
 }
 
 .wallet-adapter-modal-container {
   @apply !bg-black/80 !backdrop-blur-sm;
+  z-index: 9999 !important;
+}
+
+.wallet-adapter-modal {
+  z-index: 10000 !important;
 }
 
 .wallet-adapter-modal-title {
   @apply !text-white;
 }
 
+.wallet-adapter-modal-list {
+  pointer-events: auto !important;
+}
+
 .wallet-adapter-modal-list li {
   @apply !bg-surface-50;
+  pointer-events: auto !important;
+  cursor: pointer !important;
 }
 
 .wallet-adapter-modal-list li:hover {
   @apply !bg-surface-100;
+}
+
+.wallet-adapter-modal-list-more {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+/* Ensure wallet adapter button in list works */
+.wallet-adapter-modal-list .wallet-adapter-button {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  width: 100% !important;
 }

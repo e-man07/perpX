@@ -7,10 +7,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-prediction_perps = "92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk"
+prediction_perps = "C5aeAdDofqXDwf39wPz21DXajvgu993UeghATenu9xyN"
 
 [programs.devnet]
-prediction_perps = "92VwvmAhkWUoHypddaPpJKRLuMKwLAJfmDq2fAuMzubk"
+prediction_perps = "C5aeAdDofqXDwf39wPz21DXajvgu993UeghATenu9xyN"
 
 [registry]
 url = "https://api.apr.dev"

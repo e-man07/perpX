@@ -53,6 +53,17 @@ export function getInsuranceFundPDA(): [PublicKey, number] {
   );
 }
 
+export function getInsuranceVaultPDA(): [PublicKey, number] {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("insurance_vault")],
+    PROGRAM_ID
+  );
+}
+
+// Treasury address (protocol fee collection) - same as authority for now
+// In production, this should be a multisig or DAO treasury
+export const TREASURY_PUBKEY = new PublicKey("767wRBE91hf8iWZzuZvDjpvQiK4bJCCDwzvv82X1vkjX");
+
 // Network configuration
 export const NETWORK = "devnet";
 export const RPC_ENDPOINT = "https://api.devnet.solana.com";

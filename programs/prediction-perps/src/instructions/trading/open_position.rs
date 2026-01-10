@@ -22,6 +22,8 @@ pub struct OpenPositionParams {
     pub leverage: u8,
     /// Isolated or Cross margin mode
     pub margin_mode: MarginMode,
+    /// Current market price (from oracle/frontend) - used as entry price
+    pub price: u64,
     /// Max price for longs (slippage protection)
     pub max_price: Option<u64>,
     /// Min price for shorts (slippage protection)
@@ -65,9 +67,13 @@ pub fn open_position(ctx: Context<OpenPosition>, params: OpenPositionParams) -> 
         PredictionPerpsError::LeverageExceedsMax
     );
 
-    // Get current price (use mark price)
-    let current_price = market.mark_price;
+    // Use price from params (passed from frontend/oracle)
+    // This allows positions to open at the actual market price
+    let current_price = params.price;
     validate_price_bounds(current_price)?;
+
+    // Update market's mark price to reflect latest trade
+    market.mark_price = current_price;
 
     // Slippage protection
     if let Some(max) = params.max_price {

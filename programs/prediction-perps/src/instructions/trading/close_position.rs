@@ -63,7 +63,13 @@ pub fn close_position(ctx: Context<ClosePosition>, params: ClosePositionParams) 
 
     // Calculate fee on closed notional
     let close_notional = calc_notional_usdc(close_size, current_price);
-    let fee = calc_fee(close_notional, config.taker_fee_bps);
+    let total_fee = calc_fee(close_notional, config.taker_fee_bps);
+
+    // Split fee: 90% to treasury, 10% to insurance fund
+    let insurance_fee = total_fee
+        .saturating_mul(config.insurance_fund_fee_bps as u64)
+        / 10_000;
+    let treasury_fee = total_fee.saturating_sub(insurance_fee);
 
     // Calculate collateral to return (proportional if partial close)
     let collateral_to_return = if close_size == position.size {
@@ -76,22 +82,22 @@ pub fn close_position(ctx: Context<ClosePosition>, params: ClosePositionParams) 
     let payout = if pnl >= 0 {
         collateral_to_return
             .saturating_add(pnl as u64)
-            .saturating_sub(fee)
+            .saturating_sub(total_fee)
     } else {
         let loss = (-pnl) as u64;
-        collateral_to_return.saturating_sub(loss).saturating_sub(fee)
+        collateral_to_return.saturating_sub(loss).saturating_sub(total_fee)
     };
+
+    let market_index_bytes = market.market_index.to_le_bytes();
+    let vault_seeds = &[
+        Market::VAULT_SEED,
+        market_index_bytes.as_ref(),
+        &[market.vault_bump],
+    ];
+    let signer_seeds = &[&vault_seeds[..]];
 
     // Transfer payout to user
     if payout > 0 {
-        let market_index_bytes = market.market_index.to_le_bytes();
-        let vault_seeds = &[
-            Market::VAULT_SEED,
-            market_index_bytes.as_ref(),
-            &[market.vault_bump],
-        ];
-        let signer_seeds = &[&vault_seeds[..]];
-
         let transfer_ctx = CpiContext::new_with_signer(
             ctx.accounts.token_program.to_account_info(),
             Transfer {
@@ -103,6 +109,40 @@ pub fn close_position(ctx: Context<ClosePosition>, params: ClosePositionParams) 
         );
         token::transfer(transfer_ctx, payout)?;
     }
+
+    // Transfer treasury fee to treasury
+    if treasury_fee > 0 {
+        let transfer_ctx = CpiContext::new_with_signer(
+            ctx.accounts.token_program.to_account_info(),
+            Transfer {
+                from: ctx.accounts.market_vault.to_account_info(),
+                to: ctx.accounts.treasury.to_account_info(),
+                authority: ctx.accounts.market_vault.to_account_info(),
+            },
+            signer_seeds,
+        );
+        token::transfer(transfer_ctx, treasury_fee)?;
+    }
+
+    // Transfer insurance fee to insurance vault
+    if insurance_fee > 0 {
+        let transfer_ctx = CpiContext::new_with_signer(
+            ctx.accounts.token_program.to_account_info(),
+            Transfer {
+                from: ctx.accounts.market_vault.to_account_info(),
+                to: ctx.accounts.insurance_vault.to_account_info(),
+                authority: ctx.accounts.market_vault.to_account_info(),
+            },
+            signer_seeds,
+        );
+        token::transfer(transfer_ctx, insurance_fee)?;
+    }
+
+    msg!(
+        "Fees collected: {} to treasury, {} to insurance",
+        treasury_fee,
+        insurance_fee
+    );
 
     // Update market state
     match position.side {
@@ -131,7 +171,7 @@ pub fn close_position(ctx: Context<ClosePosition>, params: ClosePositionParams) 
         entry_price: position.entry_price,
         exit_price: current_price,
         realized_pnl: pnl,
-        fees_paid: fee,
+        fees_paid: total_fee,
         timestamp: clock.unix_timestamp,
     });
 
@@ -152,7 +192,7 @@ pub fn close_position(ctx: Context<ClosePosition>, params: ClosePositionParams) 
         position.size = position.size.saturating_sub(close_size);
         position.collateral = position.collateral.saturating_sub(collateral_to_return);
         position.realized_pnl = position.realized_pnl.saturating_add(pnl);
-        position.total_fees_paid = position.total_fees_paid.saturating_add(fee);
+        position.total_fees_paid = position.total_fees_paid.saturating_add(total_fee);
         position.last_updated_at = clock.unix_timestamp;
 
         msg!(
@@ -210,6 +250,21 @@ pub struct ClosePosition<'info> {
         bump = market.vault_bump
     )]
     pub market_vault: InterfaceAccount<'info, TokenAccount>,
+
+    /// Treasury token account for protocol fees
+    #[account(
+        mut,
+        constraint = treasury.mint == config.collateral_mint @ PredictionPerpsError::InvalidCollateralMint
+    )]
+    pub treasury: InterfaceAccount<'info, TokenAccount>,
+
+    /// Insurance fund vault
+    #[account(
+        mut,
+        seeds = [b"insurance_vault"],
+        bump
+    )]
+    pub insurance_vault: InterfaceAccount<'info, TokenAccount>,
 
     /// Token program
     pub token_program: Program<'info, Token>,

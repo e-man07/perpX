@@ -3,22 +3,22 @@
 import { useEffect, useState, useCallback } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useWallet } from "@solana/wallet-adapter-react";
 import { PositionCard } from "@/components/trading/PositionCard";
 import { Position, useMarketStore } from "@/stores/marketStore";
 import { formatDollars } from "@/lib/constants";
 import { usePositions, OnChainPosition } from "@/hooks/usePositions";
 import { useTrading } from "@/hooks/useTrading";
-
-// Dynamically import wallet components to avoid SSR issues
-const WalletMultiButton = dynamic(
-  async () => (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
-  { ssr: false, loading: () => <div className="h-10 w-32 bg-surface-50 rounded-lg animate-pulse" /> }
-);
+import { CustomWalletButton } from "@/components/CustomWalletButton";
 
 // Client-only portfolio content
 function PortfolioContent() {
-  const { useWallet } = require("@solana/wallet-adapter-react");
   const { connected, publicKey } = useWallet();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const {
     positions: onChainPositions,
     markets,
@@ -120,6 +120,15 @@ function PortfolioContent() {
   const totalPnlPercent =
     totalCollateral > 0 ? (totalPnl / totalCollateral) * 100 : 0;
 
+  // Show loading state until mounted
+  if (!mounted) {
+    return (
+      <div className="relative min-h-[80vh] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-kalshi"></div>
+      </div>
+    );
+  }
+
   if (!connected) {
     return (
       <div className="relative min-h-[80vh]">
@@ -148,7 +157,7 @@ function PortfolioContent() {
               Connect your Solana wallet to view your positions and trading
               history.
             </p>
-            <WalletMultiButton />
+            <CustomWalletButton />
           </div>
         </div>
       </div>

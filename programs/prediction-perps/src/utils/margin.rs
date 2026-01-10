@@ -103,47 +103,46 @@ pub fn calc_liquidation_price(
         return 0;
     }
 
-    // Convert collateral from USDC units to dollars for calculation
-    let collateral_dollars = collateral / COLLATERAL_DECIMALS;
-
-    // For liquidation: equity = maintenance_margin
-    // equity = collateral + pnl
-    // maintenance = notional * maint_bps / 10000
+    // Use scaled math to avoid precision loss
+    // collateral is in USDC base units (6 decimals)
+    // We need: collateral_cents_per_contract = (collateral / 10^6) * 100 / size
+    // Reorder to avoid precision loss: (collateral * 100) / (10^6 * size)
+    // Simplify: (collateral * 100) / (size * 10^6)
 
     let maint_factor = maintenance_margin_bps as u64;
 
+    // Calculate how much the price can move before liquidation
+    // collateral_per_contract in cents = collateral * 100 / (size * COLLATERAL_DECIMALS)
+    // But we need to scale up first to avoid integer division truncation
+
+    // Effective buffer = collateral * 100 / (size * 10^6)
+    // Using u128 to avoid overflow
+    let collateral_scaled = (collateral as u128) * (PRICE_DECIMALS as u128);
+    let size_scaled = (size as u128) * (COLLATERAL_DECIMALS as u128);
+
+    // Price buffer per contract (how many cents per contract the collateral covers)
+    let price_buffer = if size_scaled > 0 {
+        (collateral_scaled / size_scaled) as u64
+    } else {
+        0
+    };
+
+    // Adjust for maintenance margin (we get liquidated before losing all collateral)
+    // effective_buffer = price_buffer * (10000 - maint_factor) / 10000
+    let effective_buffer = price_buffer
+        .saturating_mul(BPS_DENOMINATOR.saturating_sub(maint_factor))
+        / BPS_DENOMINATOR;
+
     match side {
         PositionSide::Long => {
-            // Long profits when price goes up
-            // liq_price = entry - (collateral * 100 / size) * (1 - maint_factor/10000)
-            // Simplified: when collateral - loss = maint_margin
-            // loss = (entry - liq) * size / 100
-            // collateral - (entry - liq) * size / 100 = liq * size / 100 * maint_factor / 10000
-
-            let numerator = entry_price
-                .saturating_mul(size)
-                .saturating_sub(collateral_dollars.saturating_mul(PRICE_DECIMALS));
-            let denominator = size.saturating_sub(size.saturating_mul(maint_factor) / BPS_DENOMINATOR);
-
-            if denominator == 0 {
-                return 0;
-            }
-            numerator / denominator
+            // Long gets liquidated when price drops
+            // liq_price = entry_price - effective_buffer
+            entry_price.saturating_sub(effective_buffer).max(0)
         }
         PositionSide::Short => {
-            // Short profits when price goes down
-            // liq_price = entry + (collateral * 100 / size) * (1 - maint_factor/10000)
-
-            let numerator = entry_price
-                .saturating_mul(size)
-                .saturating_add(collateral_dollars.saturating_mul(PRICE_DECIMALS));
-            let denominator = size.saturating_add(size.saturating_mul(maint_factor) / BPS_DENOMINATOR);
-
-            if denominator == 0 {
-                return u64::MAX;
-            }
-            // Cap at 100 cents for prediction markets
-            (numerator / denominator).min(100)
+            // Short gets liquidated when price rises
+            // liq_price = entry_price + effective_buffer
+            entry_price.saturating_add(effective_buffer).min(100)
         }
     }
 }
@@ -228,30 +227,48 @@ mod tests {
 
     #[test]
     fn test_liquidation_price_long() {
-        // Long 100 contracts at 50 cents, $10 collateral, 5% maintenance
-        // Should liquidate around 40 cents
+        // Long 100 contracts at 50 cents, $10 collateral, 1.25% maintenance
+        // $10 / 100 contracts = $0.10 per contract = 10 cents buffer
+        // With 1.25% maint, effective buffer ≈ 9.875 cents
+        // Liq price ≈ 50 - 9.875 ≈ 40
         let liq = calc_liquidation_price(
             &PositionSide::Long,
             50,
             10_000_000, // $10 in USDC units
             100,
-            500,
+            125, // 1.25% maintenance
         );
-        assert!(liq > 35 && liq < 45, "Liquidation price: {}", liq);
+        assert!(liq >= 40 && liq <= 42, "Liquidation price: {}", liq);
     }
 
     #[test]
     fn test_liquidation_price_short() {
-        // Short 100 contracts at 50 cents, $10 collateral, 5% maintenance
-        // Should liquidate around 60 cents
+        // Short 100 contracts at 50 cents, $10 collateral, 1.25% maintenance
+        // Liq price ≈ 50 + 9.875 ≈ 60
         let liq = calc_liquidation_price(
             &PositionSide::Short,
             50,
             10_000_000, // $10 in USDC units
             100,
-            500,
+            125, // 1.25% maintenance
         );
-        assert!(liq > 55 && liq < 65, "Liquidation price: {}", liq);
+        assert!(liq >= 58 && liq <= 60, "Liquidation price: {}", liq);
+    }
+
+    #[test]
+    fn test_liquidation_price_small_collateral() {
+        // Long 5 contracts at 35 cents, $0.35 collateral, 1.25% maintenance
+        // $0.35 / 5 contracts = $0.07 per contract = 7 cents buffer
+        // With 1.25% maint, effective buffer ≈ 6.9 cents
+        // Liq price ≈ 35 - 6.9 ≈ 28
+        let liq = calc_liquidation_price(
+            &PositionSide::Long,
+            35,
+            350_000, // $0.35 in USDC units
+            5,
+            125, // 1.25% maintenance
+        );
+        assert!(liq >= 27 && liq <= 29, "Liquidation price: {}", liq);
     }
 
     #[test]

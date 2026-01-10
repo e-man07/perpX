@@ -77,16 +77,16 @@ function TradePageContent() {
     try {
       setTxStatus({ type: null, message: "" });
 
-      // Use wide slippage tolerance since demo on-chain market has fixed price
-      // On-chain mark_price is 50 (from initialization), so we use 0-100 range
+      // Pass the current Kalshi market price as the entry price
       const tx = await openPosition({
         marketIndex,
         side: orderParams.side,
         size: orderParams.size,
         leverage: orderParams.leverage,
         collateral: orderParams.collateral / 1_000_000, // Convert back from base units
-        maxPrice: orderParams.side === "long" ? 100 : undefined, // Allow any price up to 100
-        minPrice: orderParams.side === "short" ? 0 : undefined,  // Allow any price down to 0
+        price: market.markPrice, // Use current Kalshi price as entry price
+        maxPrice: orderParams.side === "long" ? market.markPrice + 5 : undefined,
+        minPrice: orderParams.side === "short" ? market.markPrice - 5 : undefined,
       });
 
       setTxStatus({

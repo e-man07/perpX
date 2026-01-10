@@ -696,6 +696,44 @@
           }
         },
         {
+          "name": "treasury",
+          "docs": [
+            "Treasury token account for protocol fees"
+          ],
+          "writable": true
+        },
+        {
+          "name": "insurance_vault",
+          "docs": [
+            "Insurance fund vault"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  110,
+                  115,
+                  117,
+                  114,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "token_program",
           "docs": [
             "Token program"
@@ -3981,6 +4019,13 @@
                 "name": "MarginMode"
               }
             }
+          },
+          {
+            "name": "price",
+            "docs": [
+              "Current market price (from oracle/frontend) - used as entry price"
+            ],
+            "type": "u64"
           },
           {
             "name": "max_price",

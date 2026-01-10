@@ -11,7 +11,9 @@ import {
   getMarketPDA,
   getMarketVaultPDA,
   getPositionPDA,
+  getInsuranceVaultPDA,
   USDC_MINT,
+  TREASURY_PUBKEY,
 } from "@/lib/anchor/constants";
 
 export type PositionSide = "long" | "short";
@@ -23,6 +25,7 @@ export interface OpenPositionParams {
   size: number;
   leverage: number;
   collateral: number; // In USDC (will be converted to base units)
+  price: number; // Current market price (entry price)
   maxPrice?: number;
   minPrice?: number;
 }
@@ -75,6 +78,7 @@ export function useTrading() {
           size: new BN(params.size),
           leverage: params.leverage,
           marginMode,
+          price: new BN(params.price), // Current market price as entry price
           maxPrice: params.maxPrice ? new BN(params.maxPrice) : null,
           minPrice: params.minPrice ? new BN(params.minPrice) : null,
           collateral: collateralBaseUnits,
@@ -123,10 +127,17 @@ export function useTrading() {
         const [marketPDA] = getMarketPDA(params.marketIndex);
         const [marketVaultPDA] = getMarketVaultPDA(params.marketIndex);
         const [positionPDA] = getPositionPDA(marketPDA, publicKey);
+        const [insuranceVaultPDA] = getInsuranceVaultPDA();
 
         const userCollateral = await getAssociatedTokenAddress(
           USDC_MINT,
           publicKey
+        );
+
+        // Get treasury's token account for fee collection
+        const treasuryTokenAccount = await getAssociatedTokenAddress(
+          USDC_MINT,
+          TREASURY_PUBKEY
         );
 
         const closeParams = {
@@ -144,6 +155,8 @@ export function useTrading() {
             position: positionPDA,
             userCollateral,
             marketVault: marketVaultPDA,
+            treasury: treasuryTokenAccount,
+            insuranceVault: insuranceVaultPDA,
             tokenProgram: TOKEN_PROGRAM_ID,
             systemProgram: SystemProgram.programId,
           })

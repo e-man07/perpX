@@ -70,6 +70,15 @@ function isMultiLegMarket(market: any): boolean {
   return false;
 }
 
+// Strip markdown formatting from titles (e.g., **bold** -> bold)
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')  // **bold** -> bold
+    .replace(/\*([^*]+)\*/g, '$1')       // *italic* -> italic
+    .replace(/__([^_]+)__/g, '$1')       // __bold__ -> bold
+    .replace(/_([^_]+)_/g, '$1');        // _italic_ -> italic
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const limit = parseInt(searchParams.get("limit") || "100");
@@ -90,10 +99,23 @@ export async function GET(request: NextRequest) {
       m.status === "active" && !isMultiLegMarket(m)
     );
 
-    // Dedupe by ticker
-    const uniqueMarkets = Array.from(
-      new Map(filteredMarkets.map(m => [m.ticker, m])).values()
-    );
+    // Strip markdown from titles and clean up
+    filteredMarkets.forEach(m => {
+      if (m.title) m.title = stripMarkdown(m.title);
+      if (m.subtitle) m.subtitle = stripMarkdown(m.subtitle);
+    });
+
+    // Dedupe by event_ticker - keep only highest volume market per event
+    // This prevents showing multiple thresholds (e.g., GDP >1.5%, >2.5%, >3.5%)
+    const eventMap = new Map<string, any>();
+    for (const m of filteredMarkets) {
+      const eventKey = m.event_ticker || m.ticker;
+      const existing = eventMap.get(eventKey);
+      if (!existing || (m.volume_24h || 0) > (existing.volume_24h || 0)) {
+        eventMap.set(eventKey, m);
+      }
+    }
+    const uniqueMarkets = Array.from(eventMap.values());
 
     // Sort by 24h volume (most active first)
     uniqueMarkets.sort((a, b) => (b.volume_24h || 0) - (a.volume_24h || 0));

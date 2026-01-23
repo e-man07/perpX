@@ -9,6 +9,7 @@ interface Props {
   currentPrice: number;
   onClose?: (position: Position) => Promise<void>;
   onAddMargin?: (position: Position, amount: number) => Promise<void>;
+  onRemoveMargin?: (position: Position, amount: number) => Promise<void>;
 }
 
 export const PositionCard: FC<Props> = ({
@@ -16,9 +17,11 @@ export const PositionCard: FC<Props> = ({
   currentPrice,
   onClose,
   onAddMargin,
+  onRemoveMargin,
 }) => {
   const [loading, setLoading] = useState(false);
   const [showAddMargin, setShowAddMargin] = useState(false);
+  const [showRemoveMargin, setShowRemoveMargin] = useState(false);
   const [marginAmount, setMarginAmount] = useState("");
 
   const isLong = position.side === "long";
@@ -61,8 +64,58 @@ export const PositionCard: FC<Props> = ({
     }
   };
 
+  const handleRemoveMargin = async () => {
+    if (loading || !marginAmount) return;
+    setLoading(true);
+    try {
+      await onRemoveMargin?.(position, parseFloat(marginAmount) * 1_000_000);
+      setShowRemoveMargin(false);
+      setMarginAmount("");
+    } catch (error) {
+      console.error("Failed to remove margin:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Calculate margin health for warnings
+  const marginHealthPercent = position.marginRatio / 100; // Convert bps to percent
+  const isLiquidationDanger = liqRisk === "high" || marginHealthPercent < 3;
+  const isLiquidationWarning = liqRisk === "medium" || marginHealthPercent < 5;
+
   return (
-    <div className="glass-card rounded-2xl p-5">
+    <div className={`glass-card rounded-2xl p-4 sm:p-5 ${isLiquidationDanger ? "ring-2 ring-loss" : ""}`}>
+      {/* Liquidation Warning Banner */}
+      {isLiquidationDanger && (
+        <div className="mb-4 p-3 bg-loss/20 border border-loss/50 rounded-xl flex items-center gap-3">
+          <div className="w-10 h-10 bg-loss/30 rounded-full flex items-center justify-center flex-shrink-0">
+            <svg className="w-6 h-6 text-loss" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <div className="flex-1">
+            <div className="text-loss font-bold text-sm">Liquidation Risk!</div>
+            <div className="text-loss/80 text-xs">
+              Add margin immediately or close position. Current price is {distanceToLiq.toFixed(1)}¢ from liquidation.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lower Priority Warning */}
+      {!isLiquidationDanger && isLiquidationWarning && (
+        <div className="mb-4 p-3 bg-warning/10 border border-warning/30 rounded-xl flex items-center gap-3">
+          <svg className="w-5 h-5 text-warning flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div className="text-warning/90 text-xs">
+            Position approaching liquidation zone. Consider adding margin.
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
@@ -236,7 +289,43 @@ export const PositionCard: FC<Props> = ({
               Confirm
             </button>
             <button
-              onClick={() => setShowAddMargin(false)}
+              onClick={() => { setShowAddMargin(false); setMarginAmount(""); }}
+              className="flex-1 py-2.5 bg-surface-50 hover:bg-surface-100 border border-border
+                       rounded-lg text-white text-sm font-semibold transition-all"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Remove Margin Form */}
+      {showRemoveMargin && (
+        <div className="mb-4 p-4 bg-surface-200 rounded-xl animate-slide-up">
+          <label className="block text-xs text-text-muted mb-2">
+            Remove Margin (USDC)
+          </label>
+          <div className="text-xs text-text-muted mb-2">
+            Available: {formatDollars((position.collateral / 1_000_000) * 100)} (max withdrawable depends on margin requirements)
+          </div>
+          <input
+            type="number"
+            value={marginAmount}
+            onChange={(e) => setMarginAmount(e.target.value)}
+            placeholder="0.00"
+            className="input-dark mb-3 font-mono"
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={handleRemoveMargin}
+              disabled={loading || !marginAmount}
+              className="flex-1 py-2.5 bg-warning hover:bg-warning/80 disabled:bg-warning/50
+                       rounded-lg text-black text-sm font-semibold transition-all"
+            >
+              Withdraw
+            </button>
+            <button
+              onClick={() => { setShowRemoveMargin(false); setMarginAmount(""); }}
               className="flex-1 py-2.5 bg-surface-50 hover:bg-surface-100 border border-border
                        rounded-lg text-white text-sm font-semibold transition-all"
             >
@@ -247,12 +336,17 @@ export const PositionCard: FC<Props> = ({
       )}
 
       {/* Actions */}
-      <div className="flex gap-3">
+      <div className="flex gap-2">
         <button
-          onClick={() => setShowAddMargin(!showAddMargin)}
-          className="flex-1 py-3 bg-surface-50 hover:bg-surface-100 border border-border
-                   rounded-xl text-white text-sm font-semibold transition-all
-                   flex items-center justify-center gap-2"
+          onClick={() => {
+            setShowAddMargin(!showAddMargin);
+            setShowRemoveMargin(false);
+          }}
+          className={`flex-1 py-3 border rounded-xl text-sm font-semibold transition-all
+                   flex items-center justify-center gap-2
+                   ${showAddMargin
+                     ? "bg-kalshi/10 border-kalshi text-kalshi"
+                     : "bg-surface-50 hover:bg-surface-100 border-border text-white"}`}
         >
           <svg
             className="w-4 h-4"
@@ -267,7 +361,33 @@ export const PositionCard: FC<Props> = ({
               d="M12 6v6m0 0v6m0-6h6m-6 0H6"
             />
           </svg>
-          Add Margin
+          Add
+        </button>
+        <button
+          onClick={() => {
+            setShowRemoveMargin(!showRemoveMargin);
+            setShowAddMargin(false);
+          }}
+          className={`flex-1 py-3 border rounded-xl text-sm font-semibold transition-all
+                   flex items-center justify-center gap-2
+                   ${showRemoveMargin
+                     ? "bg-warning/10 border-warning text-warning"
+                     : "bg-surface-50 hover:bg-surface-100 border-border text-white"}`}
+        >
+          <svg
+            className="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M20 12H4"
+            />
+          </svg>
+          Remove
         </button>
         <button
           onClick={handleClose}

@@ -86,55 +86,55 @@ export default function HomePage() {
       <div className="grid-overlay" />
 
       {/* Hero Section */}
-      <section className="relative pt-16 pb-12 overflow-hidden">
+      <section className="relative pt-8 sm:pt-16 pb-8 sm:pb-12 overflow-hidden">
         {/* Ambient glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-kalshi/5 blur-[120px] rounded-full pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[400px] sm:w-[800px] h-[200px] sm:h-[400px] bg-kalshi/5 blur-[80px] sm:blur-[120px] rounded-full pointer-events-none" />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-50 border border-border mb-6">
+          <div className="text-center mb-8 sm:mb-12">
+            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-surface-50 border border-border mb-4 sm:mb-6">
               <span className="status-dot status-active" />
-              <span className="text-sm text-text-secondary">
+              <span className="text-xs sm:text-sm text-text-secondary">
                 Live on Solana Devnet
               </span>
             </div>
 
-            <h1 className="text-5xl md:text-6xl font-bold mb-6 leading-tight">
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 sm:mb-6 leading-tight px-2">
               Trade Predictions with{" "}
               <span className="gradient-text-green">Up to 40x Leverage</span>
             </h1>
 
-            <p className="text-xl text-text-secondary max-w-2xl mx-auto leading-relaxed">
+            <p className="text-base sm:text-xl text-text-secondary max-w-2xl mx-auto leading-relaxed px-2">
               Long or short any prediction market outcome. Forced expiry, no
               funding rates, and real Kalshi market integration.
             </p>
           </div>
 
           {/* Stats Bar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
-            <div className="stat-card text-center">
-              <div className="text-3xl font-bold text-white font-mono mb-1">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto">
+            <div className="stat-card text-center p-3 sm:p-4">
+              <div className="text-xl sm:text-3xl font-bold text-white font-mono mb-1">
                 ${formatStatValue(totalStats.volume24h)}
               </div>
-              <div className="text-sm text-text-muted">24h Volume</div>
+              <div className="text-xs sm:text-sm text-text-muted">24h Volume</div>
             </div>
-            <div className="stat-card text-center">
-              <div className="text-3xl font-bold text-white font-mono mb-1">
+            <div className="stat-card text-center p-3 sm:p-4">
+              <div className="text-xl sm:text-3xl font-bold text-white font-mono mb-1">
                 ${formatStatValue(totalStats.openInterest)}
               </div>
-              <div className="text-sm text-text-muted">Open Interest</div>
+              <div className="text-xs sm:text-sm text-text-muted">Open Interest</div>
             </div>
-            <div className="stat-card text-center">
-              <div className="text-3xl font-bold text-white font-mono mb-1">
+            <div className="stat-card text-center p-3 sm:p-4">
+              <div className="text-xl sm:text-3xl font-bold text-white font-mono mb-1">
                 {markets.length}
               </div>
-              <div className="text-sm text-text-muted">Active Markets</div>
+              <div className="text-xs sm:text-sm text-text-muted">Active Markets</div>
             </div>
-            <div className="stat-card text-center">
-              <div className="text-3xl font-bold text-kalshi font-mono mb-1">
+            <div className="stat-card text-center p-3 sm:p-4">
+              <div className="text-xl sm:text-3xl font-bold text-kalshi font-mono mb-1">
                 40x
               </div>
-              <div className="text-sm text-text-muted">Max Leverage</div>
+              <div className="text-xs sm:text-sm text-text-muted">Max Leverage</div>
             </div>
           </div>
         </div>

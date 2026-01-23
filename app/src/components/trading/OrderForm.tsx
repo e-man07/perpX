@@ -91,9 +91,9 @@ export const OrderForm: FC<Props> = ({ market, onSubmit }) => {
   const isLong = side === "long";
 
   return (
-    <div className="glass-card rounded-2xl p-5">
+    <div className="glass-card rounded-2xl p-4 sm:p-5">
       {/* Side Toggle */}
-      <div className="flex rounded-xl bg-surface-100 p-1 mb-5">
+      <div className="flex rounded-xl bg-surface-100 p-1 mb-4 sm:mb-5">
         <button
           onClick={() => setSide("long")}
           className={`side-toggle side-toggle-long ${isLong ? "active" : ""}`}

@@ -3,46 +3,37 @@
 import { useEffect, useRef, useState } from "react";
 import { createChart, ColorType, LineStyle } from "lightweight-charts";
 import type { IChartApi, ISeriesApi } from "lightweight-charts";
+import { usePriceHistory } from "@/hooks/usePriceHistory";
 
 interface MarketChartProps {
   currentPrice: number;
   marketId: string;
 }
 
-// Generate mock historical data for demo
-function generateMockHistory(currentPrice: number, points: number = 100): { time: number; value: number }[] {
-  const data: { time: number; value: number }[] = [];
-  const now = Math.floor(Date.now() / 1000);
-  const interval = 300; // 5 minute intervals
+type Timeframe = "1H" | "4H" | "1D" | "1W";
 
-  let price = currentPrice - 10 + Math.random() * 5; // Start somewhere below current
-
-  for (let i = points; i >= 0; i--) {
-    const time = now - i * interval;
-    // Random walk towards current price
-    const drift = (currentPrice - price) * 0.02;
-    const noise = (Math.random() - 0.5) * 3;
-    price = Math.max(1, Math.min(99, price + drift + noise));
-
-    data.push({
-      time,
-      value: Math.round(price * 100) / 100,
-    });
-  }
-
-  // Ensure last point is current price
-  if (data.length > 0) {
-    data[data.length - 1].value = currentPrice;
-  }
-
-  return data;
-}
+const TIMEFRAME_CONFIG: Record<Timeframe, { intervalSeconds: number; points: number }> = {
+  "1H": { intervalSeconds: 60, points: 60 },      // 1 min candles, 60 points
+  "4H": { intervalSeconds: 300, points: 48 },     // 5 min candles, 48 points
+  "1D": { intervalSeconds: 300, points: 288 },    // 5 min candles, 288 points
+  "1W": { intervalSeconds: 3600, points: 168 },   // 1 hour candles, 168 points
+};
 
 export function MarketChart({ currentPrice, marketId }: MarketChartProps) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Line"> | null>(null);
-  const [timeframe, setTimeframe] = useState<"1H" | "4H" | "1D" | "1W">("1D");
+  const [timeframe, setTimeframe] = useState<Timeframe>("1D");
+  const [chartType, setChartType] = useState<"line" | "candle">("line");
+
+  const config = TIMEFRAME_CONFIG[timeframe];
+
+  const { lineData, candles, loading, hasRealData } = usePriceHistory({
+    marketId,
+    currentPrice,
+    intervalSeconds: config.intervalSeconds,
+    historyPoints: config.points,
+  });
 
   // Initialize chart
   useEffect(() => {
@@ -61,7 +52,7 @@ export function MarketChart({ currentPrice, marketId }: MarketChartProps) {
     let isMounted = true;
 
     // Dynamically import the series type
-    import("lightweight-charts").then(({ LineSeries }) => {
+    import("lightweight-charts").then(({ LineSeries, CandlestickSeries }) => {
       if (!chartContainerRef.current || !isMounted) return;
 
       const chart = createChart(chartContainerRef.current, {
@@ -89,45 +80,52 @@ export function MarketChart({ currentPrice, marketId }: MarketChartProps) {
         },
         crosshair: {
           vertLine: {
-            color: "#8B5CF6",
+            color: "#00D26A",
             width: 1,
             style: LineStyle.Dashed,
-            labelBackgroundColor: "#8B5CF6",
+            labelBackgroundColor: "#00D26A",
           },
           horzLine: {
-            color: "#8B5CF6",
+            color: "#00D26A",
             width: 1,
             style: LineStyle.Dashed,
-            labelBackgroundColor: "#8B5CF6",
+            labelBackgroundColor: "#00D26A",
           },
-        },
-      });
-
-      // Create line series
-      const series = chart.addSeries(LineSeries, {
-        color: "#8B5CF6",
-        lineWidth: 2,
-        priceFormat: {
-          type: "custom",
-          formatter: (price: number) => `${price.toFixed(1)}¢`,
         },
       });
 
       chartRef.current = chart;
-      seriesRef.current = series as any;
 
-      // Set initial data
-      if (currentPrice > 0) {
-        const pointsMap = {
-          "1H": 12,
-          "4H": 48,
-          "1D": 288,
-          "1W": 168,
-        };
-        const data = generateMockHistory(currentPrice, pointsMap[timeframe]);
-        series.setData(data as any);
-        chart.timeScale().fitContent();
+      // Create series based on chart type
+      if (chartType === "candle" && candles.length > 0) {
+        const series = chart.addSeries(CandlestickSeries, {
+          upColor: "#00D26A",
+          downColor: "#FF4757",
+          borderUpColor: "#00D26A",
+          borderDownColor: "#FF4757",
+          wickUpColor: "#00D26A",
+          wickDownColor: "#FF4757",
+          priceFormat: {
+            type: "custom",
+            formatter: (price: number) => `${price.toFixed(1)}¢`,
+          },
+        });
+        series.setData(candles as any);
+        seriesRef.current = series as any;
+      } else {
+        const series = chart.addSeries(LineSeries, {
+          color: "#00D26A",
+          lineWidth: 2,
+          priceFormat: {
+            type: "custom",
+            formatter: (price: number) => `${price.toFixed(1)}¢`,
+          },
+        });
+        series.setData(lineData as any);
+        seriesRef.current = series as any;
       }
+
+      chart.timeScale().fitContent();
     });
 
     // Handle resize
@@ -148,34 +146,42 @@ export function MarketChart({ currentPrice, marketId }: MarketChartProps) {
         seriesRef.current = null;
       }
     };
-  }, []);
+    // Include data arrays so chart recreates when data first becomes available
+  }, [chartType, lineData.length, candles.length]);
 
-  // Update data when timeframe changes
+  // Update data when timeframe or data changes
   useEffect(() => {
-    if (!seriesRef.current || !chartRef.current || currentPrice <= 0) return;
+    if (!seriesRef.current || !chartRef.current) return;
 
-    const pointsMap = {
-      "1H": 12,
-      "4H": 48,
-      "1D": 288,
-      "1W": 168,
-    };
+    // Small delay to ensure chart is ready after async creation
+    const timer = setTimeout(() => {
+      if (!seriesRef.current || !chartRef.current) return;
 
-    const data = generateMockHistory(currentPrice, pointsMap[timeframe]);
-    seriesRef.current.setData(data as any);
-    chartRef.current.timeScale().fitContent();
-  }, [timeframe, marketId]);
+      if (chartType === "candle" && candles.length > 0) {
+        seriesRef.current.setData(candles as any);
+      } else if (lineData.length > 0) {
+        seriesRef.current.setData(lineData as any);
+      }
+
+      chartRef.current.timeScale().fitContent();
+    }, 50);
+
+    return () => clearTimeout(timer);
+  }, [lineData, candles, timeframe, chartType]);
 
   // Real-time price updates
   useEffect(() => {
     if (!seriesRef.current || currentPrice <= 0) return;
 
     const now = Math.floor(Date.now() / 1000);
-    seriesRef.current.update({
-      time: now as any,
-      value: currentPrice,
-    });
-  }, [currentPrice]);
+
+    if (chartType === "line") {
+      seriesRef.current.update({
+        time: now as any,
+        value: currentPrice,
+      });
+    }
+  }, [currentPrice, chartType]);
 
   const isPositive = currentPrice >= 50;
 
@@ -191,35 +197,74 @@ export function MarketChart({ currentPrice, marketId }: MarketChartProps) {
             </span>
             <span className="text-sm text-gray-400">YES</span>
           </div>
+          {/* Data source indicator */}
+          <div className={`flex items-center gap-1 px-2 py-0.5 rounded text-xs ${
+            hasRealData ? "bg-green-500/20 text-green-400" : "bg-yellow-500/20 text-yellow-400"
+          }`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${hasRealData ? "bg-green-400" : "bg-yellow-400"}`} />
+            {hasRealData ? "Live Data" : "Building History"}
+          </div>
         </div>
 
-        {/* Timeframe selector */}
-        <div className="flex gap-1 bg-gray-700/50 rounded-lg p-1">
-          {(["1H", "4H", "1D", "1W"] as const).map((tf) => (
+        <div className="flex items-center gap-2">
+          {/* Chart type toggle */}
+          <div className="flex gap-1 bg-gray-700/50 rounded-lg p-1">
             <button
-              key={tf}
-              onClick={() => setTimeframe(tf)}
-              className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                timeframe === tf
-                  ? "bg-purple-500 text-white"
+              onClick={() => setChartType("line")}
+              className={`px-2 py-1 text-xs rounded-md transition-colors ${
+                chartType === "line"
+                  ? "bg-kalshi text-black"
                   : "text-gray-400 hover:text-white"
               }`}
             >
-              {tf}
+              Line
             </button>
-          ))}
+            <button
+              onClick={() => setChartType("candle")}
+              className={`px-2 py-1 text-xs rounded-md transition-colors ${
+                chartType === "candle"
+                  ? "bg-kalshi text-black"
+                  : "text-gray-400 hover:text-white"
+              }`}
+            >
+              Candle
+            </button>
+          </div>
+
+          {/* Timeframe selector */}
+          <div className="flex gap-1 bg-gray-700/50 rounded-lg p-1">
+            {(["1H", "4H", "1D", "1W"] as const).map((tf) => (
+              <button
+                key={tf}
+                onClick={() => setTimeframe(tf)}
+                className={`px-3 py-1 text-sm rounded-md transition-colors ${
+                  timeframe === tf
+                    ? "bg-kalshi text-black"
+                    : "text-gray-400 hover:text-white"
+                }`}
+              >
+                {tf}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Chart */}
-      <div ref={chartContainerRef} className="w-full" />
+      {loading ? (
+        <div className="w-full h-[300px] flex items-center justify-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-kalshi"></div>
+        </div>
+      ) : (
+        <div ref={chartContainerRef} className="w-full h-[300px]" />
+      )}
 
       {/* Legend */}
       <div className="flex items-center justify-between mt-4 text-xs text-gray-500">
         <span>Powered by TradingView</span>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-0.5 bg-purple-500"></div>
+            <div className="w-3 h-0.5 bg-kalshi"></div>
             <span>YES Price</span>
           </div>
           <span>|</span>

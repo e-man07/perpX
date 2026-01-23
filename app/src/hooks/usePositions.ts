@@ -10,9 +10,11 @@ export interface OnChainPosition {
   owner: string;
   market: string;
   marketIndex: number;
+  marketId: string; // Kalshi ticker
   side: "long" | "short";
   size: number;
   entryPrice: number;
+  currentPrice: number; // Live price from Kalshi
   leverage: number;
   collateral: number;
   unrealizedPnl: number;
@@ -43,6 +45,23 @@ export function usePositions() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Fetch current price for a market from Kalshi
+  const fetchCurrentPrice = useCallback(async (marketId: string): Promise<number> => {
+    try {
+      const response = await fetch(`/api/markets/${encodeURIComponent(marketId)}`);
+      if (!response.ok) return 50; // Default to 50 if not found
+      const data = await response.json();
+      const market = data.market;
+      // Use mid-price or last price
+      if (market.yes_bid && market.yes_ask) {
+        return Math.round((market.yes_bid + market.yes_ask) / 2);
+      }
+      return market.last_price || 50;
+    } catch {
+      return 50;
+    }
+  }, []);
+
   // Fetch all positions for the connected user
   const fetchPositions = useCallback(async () => {
     if (!program || !publicKey) {
@@ -64,23 +83,62 @@ export function usePositions() {
         },
       ]);
 
-      const mappedPositions: OnChainPosition[] = positionAccounts.map((acc: any) => ({
-        publicKey: acc.publicKey.toString(),
-        owner: acc.account.owner.toString(),
-        market: acc.account.market.toString(),
-        marketIndex: acc.account.marketIndex || 0,
-        side: acc.account.side?.long ? "long" : "short",
-        size: acc.account.size?.toNumber() || 0,
-        entryPrice: acc.account.entryPrice?.toNumber() || 0,
-        leverage: acc.account.leverage || 1,
-        collateral: (acc.account.collateral?.toNumber() || 0) / 1_000_000, // Convert from base units
-        unrealizedPnl: (acc.account.unrealizedPnl?.toNumber() || 0) / 1_000_000,
-        realizedPnl: (acc.account.realizedPnl?.toNumber() || 0) / 1_000_000,
-        liquidationPrice: acc.account.liquidationPrice?.toNumber() || 0,
-        marginRatio: acc.account.lastMarginRatio?.toNumber() || 0,
-        openedAt: acc.account.openedAt?.toNumber() || 0,
-        lastUpdatedAt: acc.account.lastUpdatedAt?.toNumber() || 0,
-      }));
+      // Also fetch markets to get market IDs (Kalshi tickers)
+      const marketAccounts = await (program.account as any).market.all();
+      const marketMap = new Map<string, { marketId: string; markPrice: number }>();
+      for (const acc of marketAccounts) {
+        // Handle marketId which might be a string or buffer
+        let marketId = "";
+        if (acc.account.marketId) {
+          if (typeof acc.account.marketId === "string") {
+            marketId = acc.account.marketId;
+          } else if (acc.account.marketId.toString) {
+            // Try to decode as UTF-8 string, removing null bytes
+            const raw = acc.account.marketId.toString();
+            marketId = raw.replace(/\0/g, "").trim();
+          }
+        }
+
+        marketMap.set(acc.publicKey.toString(), {
+          marketId,
+          markPrice: acc.account.markPrice?.toNumber() || 50,
+        });
+      }
+
+      // Map positions with market info
+      const mappedPositions: OnChainPosition[] = await Promise.all(
+        positionAccounts.map(async (acc: any) => {
+          const marketPubkey = acc.account.market.toString();
+          const marketInfo = marketMap.get(marketPubkey);
+          const marketId = marketInfo?.marketId || "";
+
+          // Fetch current price from Kalshi if we have a market ID
+          let currentPrice = marketInfo?.markPrice || acc.account.entryPrice?.toNumber() || 50;
+          if (marketId) {
+            currentPrice = await fetchCurrentPrice(marketId);
+          }
+
+          return {
+            publicKey: acc.publicKey.toString(),
+            owner: acc.account.owner.toString(),
+            market: marketPubkey,
+            marketIndex: acc.account.marketIndex || 0,
+            marketId,
+            side: acc.account.side?.long ? "long" : "short",
+            size: acc.account.size?.toNumber() || 0,
+            entryPrice: acc.account.entryPrice?.toNumber() || 0,
+            currentPrice,
+            leverage: acc.account.leverage || 1,
+            collateral: (acc.account.collateral?.toNumber() || 0) / 1_000_000, // Convert from base units
+            unrealizedPnl: (acc.account.unrealizedPnl?.toNumber() || 0) / 1_000_000,
+            realizedPnl: (acc.account.realizedPnl?.toNumber() || 0) / 1_000_000,
+            liquidationPrice: acc.account.liquidationPrice?.toNumber() || 0,
+            marginRatio: acc.account.lastMarginRatio?.toNumber() || 0,
+            openedAt: acc.account.openedAt?.toNumber() || 0,
+            lastUpdatedAt: acc.account.lastUpdatedAt?.toNumber() || 0,
+          };
+        })
+      );
 
       setPositions(mappedPositions);
     } catch (err: any) {
@@ -89,7 +147,7 @@ export function usePositions() {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey]);
+  }, [program, publicKey, fetchCurrentPrice]);
 
   // Fetch all markets
   const fetchMarkets = useCallback(async () => {
@@ -135,14 +193,17 @@ export function usePositions() {
 
         if (!positionAccount) return null;
 
+        const entryPrice = positionAccount.entryPrice?.toNumber() || 0;
         return {
           publicKey: positionPDA.toString(),
           owner: positionAccount.owner.toString(),
           market: positionAccount.market.toString(),
           marketIndex: positionAccount.marketIndex || 0,
+          marketId: "", // Not available in single fetch
           side: positionAccount.side?.long ? "long" : "short",
           size: positionAccount.size?.toNumber() || 0,
-          entryPrice: positionAccount.entryPrice?.toNumber() || 0,
+          entryPrice,
+          currentPrice: entryPrice, // Use entry price as fallback
           leverage: positionAccount.leverage || 1,
           collateral: (positionAccount.collateral?.toNumber() || 0) / 1_000_000,
           unrealizedPnl: (positionAccount.unrealizedPnl?.toNumber() || 0) / 1_000_000,

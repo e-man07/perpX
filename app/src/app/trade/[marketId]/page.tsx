@@ -5,9 +5,13 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { OrderForm } from "@/components/trading/OrderForm";
 import { PositionCard } from "@/components/trading/PositionCard";
+import { ConditionalOrderForm } from "@/components/trading/ConditionalOrderForm";
 import dynamic from "next/dynamic";
 import { useTrading } from "@/hooks/useTrading";
 import { usePositions, OnChainPosition } from "@/hooks/usePositions";
+import { useTradeHistory } from "@/hooks/useTradeHistory";
+import { useConditionalOrders, OrderType } from "@/hooks/useConditionalOrders";
+import { useWallet } from "@solana/wallet-adapter-react";
 
 // Dynamic import for TradingView chart (client-side only)
 const MarketChart = dynamic(
@@ -22,24 +26,76 @@ const MarketChart = dynamic(
   }
 );
 import { Market, Position, useMarketStore } from "@/stores/marketStore";
-import { formatPrice, formatDollars, MARKET_CATEGORIES } from "@/lib/constants";
+import { formatPrice, formatDollars, MARKET_CATEGORIES, getMarketIndex, isMarketSynced } from "@/lib/constants";
 import { fetchKalshiMarket, mapKalshiMarket } from "@/lib/kalshi";
 
 function TradePageContent() {
   const params = useParams();
   const marketId = params.marketId as string;
+  const { publicKey } = useWallet();
 
-  // Trading hooks for on-chain operations
-  const { openPosition, closePosition, loading: tradingLoading, error: tradingError, connected } = useTrading();
-  const { positions, fetchPositions } = usePositions();
-
+  // State
   const [market, setMarket] = useState<Market | null>(null);
   const [loading, setLoading] = useState(true);
   const [txStatus, setTxStatus] = useState<{ type: "success" | "error" | null; message: string }>({ type: null, message: "" });
 
-  // Find user's position for this market (by market index - demo uses index 0)
-  const marketIndex = market?.marketIndex || 0;
-  const userPosition = positions.find((p) => p.marketIndex === marketIndex);
+  // Trading hooks for on-chain operations
+  const { openPosition, closePosition, addMargin, removeMargin, loading: tradingLoading, error: tradingError, connected } = useTrading();
+  const { positions, fetchPositions } = usePositions();
+  const { recordOpenPosition, recordClosePosition } = useTradeHistory(publicKey?.toBase58());
+
+  // Get on-chain market index from registry (must be before callbacks that use it)
+  const marketIndex = getMarketIndex(marketId);
+  const isSynced = isMarketSynced(marketId);
+
+  // Handle conditional order trigger (auto-close position)
+  const handleOrderTrigger = useCallback(async (order: any) => {
+    if (marketIndex === undefined) return null;
+
+    try {
+      const tx = await closePosition({
+        marketIndex: marketIndex,
+        size: 0, // Close all
+      });
+
+      // Record the trade in history
+      if (market) {
+        await recordClosePosition({
+          marketId: market.marketId || marketId,
+          side: order.side,
+          size: order.size,
+          price: order.triggerPrice,
+          pnl: 0, // Actual PnL calculated on-chain
+          txSignature: tx,
+        });
+      }
+
+      // Refresh positions
+      await fetchPositions();
+      return tx;
+    } catch (error) {
+      console.error("Failed to execute conditional order:", error);
+      return null;
+    }
+  }, [closePosition, market, marketId, marketIndex, fetchPositions, recordClosePosition]);
+
+  // Conditional orders hook
+  const {
+    orders: conditionalOrders,
+    pendingOrders,
+    createOrder: createConditionalOrder,
+    cancelOrder: cancelConditionalOrder,
+    updatePrice: updateConditionalOrderPrice,
+    getPositionOrders,
+  } = useConditionalOrders({
+    walletAddress: publicKey?.toBase58(),
+    onTrigger: handleOrderTrigger,
+  });
+
+  // Find user's position for this market
+  const userPosition = marketIndex !== undefined
+    ? positions.find((p) => p.marketIndex === marketIndex)
+    : undefined;
 
   useEffect(() => {
     const loadMarket = async () => {
@@ -71,15 +127,22 @@ function TradePageContent() {
     }
   }, [txStatus]);
 
+  // Update conditional orders when price changes
+  useEffect(() => {
+    if (market && market.markPrice > 0) {
+      updateConditionalOrderPrice(market.marketId, market.markPrice);
+    }
+  }, [market?.markPrice, market?.marketId, updateConditionalOrderPrice]);
+
   const handleOpenPosition = useCallback(async (orderParams: any) => {
-    if (!market) return;
+    if (!market || marketIndex === undefined) return;
 
     try {
       setTxStatus({ type: null, message: "" });
 
       // Pass the current Kalshi market price as the entry price
       const tx = await openPosition({
-        marketIndex,
+        marketIndex: marketIndex,
         side: orderParams.side,
         size: orderParams.size,
         leverage: orderParams.leverage,
@@ -87,6 +150,15 @@ function TradePageContent() {
         price: market.markPrice, // Use current Kalshi price as entry price
         maxPrice: orderParams.side === "long" ? market.markPrice + 5 : undefined,
         minPrice: orderParams.side === "short" ? market.markPrice - 5 : undefined,
+      });
+
+      // Record the trade in history
+      await recordOpenPosition({
+        marketId: market.marketId || marketId,
+        side: orderParams.side,
+        size: orderParams.size,
+        price: market.markPrice,
+        txSignature: tx,
       });
 
       setTxStatus({
@@ -103,15 +175,37 @@ function TradePageContent() {
         message: error.message || "Failed to open position"
       });
     }
-  }, [market, marketIndex, openPosition, fetchPositions]);
+  }, [market, marketIndex, marketId, openPosition, fetchPositions, recordOpenPosition, isSynced]);
 
   const handleClosePosition = useCallback(async (position: Position | OnChainPosition) => {
+    if (marketIndex === undefined) return;
+
     try {
       setTxStatus({ type: null, message: "" });
 
+      // Calculate PnL before closing
+      const entryPrice = position.entryPrice;
+      const currentPrice = market?.markPrice || entryPrice;
+      const priceDiff = currentPrice - entryPrice;
+      const side = "side" in position ? position.side : (position as OnChainPosition).side;
+      const size = "size" in position ? position.size : (position as OnChainPosition).size;
+      const pnlCents = side === "long"
+        ? priceDiff * size
+        : -priceDiff * size;
+
       const tx = await closePosition({
-        marketIndex,
+        marketIndex: marketIndex,
         size: 0, // Close all
+      });
+
+      // Record the trade in history
+      await recordClosePosition({
+        marketId: market?.marketId || marketId,
+        side,
+        size,
+        price: currentPrice,
+        pnl: pnlCents,
+        txSignature: tx,
       });
 
       setTxStatus({
@@ -128,7 +222,55 @@ function TradePageContent() {
         message: error.message || "Failed to close position"
       });
     }
-  }, [marketIndex, closePosition, fetchPositions]);
+  }, [market, marketIndex, marketId, closePosition, fetchPositions, recordClosePosition]);
+
+  const handleAddMargin = useCallback(async (position: Position, amount: number) => {
+    if (marketIndex === undefined) return;
+
+    try {
+      setTxStatus({ type: null, message: "" });
+
+      const tx = await addMargin(marketIndex, amount / 1_000_000); // Convert from base units to USDC
+
+      setTxStatus({
+        type: "success",
+        message: `Margin added! TX: ${tx.slice(0, 8)}...${tx.slice(-8)}`
+      });
+
+      // Refresh positions
+      await fetchPositions();
+    } catch (error: any) {
+      console.error("Failed to add margin:", error);
+      setTxStatus({
+        type: "error",
+        message: error.message || "Failed to add margin"
+      });
+    }
+  }, [marketIndex, addMargin, fetchPositions]);
+
+  const handleRemoveMargin = useCallback(async (position: Position, amount: number) => {
+    if (marketIndex === undefined) return;
+
+    try {
+      setTxStatus({ type: null, message: "" });
+
+      const tx = await removeMargin(marketIndex, amount / 1_000_000); // Convert from base units to USDC
+
+      setTxStatus({
+        type: "success",
+        message: `Margin removed! TX: ${tx.slice(0, 8)}...${tx.slice(-8)}`
+      });
+
+      // Refresh positions
+      await fetchPositions();
+    } catch (error: any) {
+      console.error("Failed to remove margin:", error);
+      setTxStatus({
+        type: "error",
+        message: error.message || "Failed to remove margin"
+      });
+    }
+  }, [marketIndex, removeMargin, fetchPositions]);
 
   if (loading) {
     return (
@@ -179,11 +321,11 @@ function TradePageContent() {
     : null;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
       {/* Transaction Status Toast */}
       {txStatus.type && (
         <div
-          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg transition-all ${
+          className={`fixed top-16 sm:top-4 left-4 right-4 sm:left-auto sm:right-4 sm:max-w-sm z-50 px-4 py-3 rounded-lg shadow-lg transition-all ${
             txStatus.type === "success"
               ? "bg-green-500/90 text-white"
               : "bg-red-500/90 text-white"
@@ -191,72 +333,75 @@ function TradePageContent() {
         >
           <div className="flex items-center gap-2">
             {txStatus.type === "success" ? (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             ) : (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             )}
-            <span className="text-sm">{txStatus.message}</span>
+            <span className="text-sm truncate">{txStatus.message}</span>
           </div>
         </div>
       )}
 
       {/* Breadcrumb */}
-      <div className="mb-6">
-        <Link href="/" className="text-gray-400 hover:text-white text-sm">
-          ← Back to Markets
+      <div className="mb-4 sm:mb-6">
+        <Link href="/" className="text-gray-400 hover:text-white text-sm inline-flex items-center gap-1">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+          Markets
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-4 sm:space-y-6 order-2 lg:order-1">
           {/* Market Header */}
-          <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div>
+          <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-4 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4">
+              <div className="flex-1 min-w-0">
                 <span
                   className={`text-xs font-medium px-2 py-1 rounded-full ${category.color} text-white inline-block mb-2`}
                 >
                   {category.label}
                 </span>
-                <h1 className="text-2xl font-bold text-white mb-2">
+                <h1 className="text-xl sm:text-2xl font-bold text-white mb-1 sm:mb-2 break-words">
                   {market.title}
                 </h1>
-                <p className="text-gray-400 text-sm">{market.marketId}</p>
+                <p className="text-gray-400 text-xs sm:text-sm truncate">{market.marketId}</p>
               </div>
-              <div className="text-right">
-                <div className="text-3xl font-bold text-white">
+              <div className="text-left sm:text-right flex-shrink-0">
+                <div className="text-2xl sm:text-3xl font-bold text-white">
                   {formatPrice(market.markPrice)}
                 </div>
-                <div className="text-sm text-gray-400">YES Price</div>
+                <div className="text-xs sm:text-sm text-gray-400">YES Price</div>
               </div>
             </div>
 
             {/* Market Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-gray-700">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-gray-700">
               <div>
-                <div className="text-sm text-gray-400">Time Remaining</div>
-                <div className="text-lg font-medium text-white">{timeRemaining}</div>
+                <div className="text-xs sm:text-sm text-gray-400">Time Left</div>
+                <div className="text-base sm:text-lg font-medium text-white">{timeRemaining}</div>
               </div>
               <div>
-                <div className="text-sm text-gray-400">24h Volume</div>
-                <div className="text-lg font-medium text-white">
+                <div className="text-xs sm:text-sm text-gray-400">24h Vol</div>
+                <div className="text-base sm:text-lg font-medium text-white">
                   {formatDollars(market.volume24h)}
                 </div>
               </div>
               <div>
-                <div className="text-sm text-gray-400">Open Interest</div>
-                <div className="text-lg font-medium text-white">
+                <div className="text-xs sm:text-sm text-gray-400">Open Int.</div>
+                <div className="text-base sm:text-lg font-medium text-white">
                   {formatDollars(market.openInterest)}
                 </div>
               </div>
               <div>
-                <div className="text-sm text-gray-400">Status</div>
-                <div className="text-lg font-medium text-green-400 capitalize">
+                <div className="text-xs sm:text-sm text-gray-400">Status</div>
+                <div className="text-base sm:text-lg font-medium text-green-400 capitalize">
                   {market.status}
                 </div>
               </div>
@@ -268,12 +413,37 @@ function TradePageContent() {
 
           {/* User Position */}
           {positionForCard && (
-            <div>
-              <h3 className="text-lg font-medium text-white mb-4">Your Position</h3>
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium text-white">Your Position</h3>
               <PositionCard
                 position={positionForCard}
                 currentPrice={market.markPrice}
                 onClose={() => handleClosePosition(positionForCard)}
+                onAddMargin={handleAddMargin}
+                onRemoveMargin={handleRemoveMargin}
+              />
+
+              {/* Conditional Orders (Stop Loss / Take Profit) */}
+              <ConditionalOrderForm
+                marketId={market.marketId}
+                positionPublicKey={positionForCard.publicKey}
+                side={positionForCard.side}
+                size={positionForCard.size}
+                entryPrice={positionForCard.entryPrice}
+                currentPrice={market.markPrice}
+                liquidationPrice={positionForCard.liquidationPrice}
+                existingOrders={getPositionOrders(positionForCard.publicKey)}
+                onCreateOrder={async (params) => {
+                  return createConditionalOrder({
+                    marketId: market.marketId,
+                    positionPublicKey: positionForCard.publicKey,
+                    orderType: params.orderType,
+                    triggerPrice: params.triggerPrice,
+                    side: positionForCard.side,
+                    size: params.size,
+                  });
+                }}
+                onCancelOrder={cancelConditionalOrder}
               />
             </div>
           )}
@@ -303,10 +473,28 @@ function TradePageContent() {
         </div>
 
         {/* Order Form Sidebar */}
-        <div className="lg:col-span-1">
-          <div className="sticky top-20">
-            <h3 className="text-lg font-medium text-white mb-4">Place Order</h3>
-            <OrderForm market={market} onSubmit={handleOpenPosition} />
+        <div className="lg:col-span-1 order-1 lg:order-2">
+          <div className="lg:sticky lg:top-20">
+            <h3 className="text-base sm:text-lg font-medium text-white mb-3 sm:mb-4">Place Order</h3>
+
+            {/* Not Synced Warning */}
+            {!isSynced && (
+              <div className="mb-4 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl">
+                <div className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-yellow-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <div>
+                    <div className="text-yellow-500 font-medium text-sm">Market Not Available for Trading</div>
+                    <div className="text-yellow-500/70 text-xs mt-1">
+                      This market hasn&apos;t been synced to on-chain yet. Admin needs to run the sync script.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <OrderForm market={market} onSubmit={isSynced ? handleOpenPosition : undefined} />
           </div>
         </div>
       </div>

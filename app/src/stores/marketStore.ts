@@ -23,6 +23,7 @@ export interface Position {
   side: "long" | "short";
   size: number;
   entryPrice: number;
+  currentPrice?: number; // Real-time price from Kalshi
   leverage: number;
   collateral: number;
   liquidationPrice: number;

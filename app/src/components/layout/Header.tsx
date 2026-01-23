@@ -2,6 +2,7 @@
 
 import { FC, useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { CustomWalletButton } from "@/components/CustomWalletButton";
@@ -47,34 +48,14 @@ export const Header: FC = () => {
         <div className="flex items-center justify-between h-14 sm:h-16">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
-            {/* Custom Logo Mark */}
-            <div className="relative w-8 h-8 sm:w-9 sm:h-9">
-              {/* Outer glow */}
-              <div className="absolute inset-0 bg-kalshi/20 rounded-lg blur-md group-hover:bg-kalshi/30 transition-all" />
-              {/* Logo shape */}
-              <div className="relative w-full h-full bg-gradient-to-br from-kalshi to-kalshi-600 rounded-lg flex items-center justify-center overflow-hidden">
-                {/* Inner pattern */}
-                <svg
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-black"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                >
-                  <path d="M7 17L17 7" />
-                  <path d="M7 7h10v10" />
-                </svg>
-              </div>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base sm:text-lg font-bold text-white leading-tight tracking-tight">
-                Prediction
-              </span>
-              <span className="text-[9px] sm:text-[10px] font-mono text-kalshi uppercase tracking-[0.2em] leading-none">
-                PERPS
-              </span>
-            </div>
+            <Image
+              src="/perpx-logo.png"
+              alt="perpX"
+              width={140}
+              height={40}
+              className="h-8 sm:h-9 w-auto"
+              priority
+            />
           </Link>
 
           {/* Desktop Navigation */}

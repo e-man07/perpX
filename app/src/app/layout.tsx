@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import Image from "next/image";
 import "./globals.css";
 import { WalletProvider } from "@/components/WalletProvider";
 import { Header } from "@/components/layout/Header";
@@ -17,7 +18,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Prediction Perps | Leveraged Prediction Markets on Solana",
+  title: "perpX | Leveraged Prediction Markets on Solana",
   description:
     "Trade prediction markets with up to 40x leverage on Solana. Long or short any outcome with forced expiry, no funding rates, and real Kalshi market integration.",
   keywords: [
@@ -27,16 +28,17 @@ export const metadata: Metadata = {
     "defi",
     "leverage trading",
     "kalshi",
+    "perpx",
   ],
   openGraph: {
-    title: "Prediction Perps | Leveraged Prediction Markets",
+    title: "perpX | Leveraged Prediction Markets",
     description:
       "Trade predictions with up to 40x leverage. No funding rates. Built on Solana.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Prediction Perps",
+    title: "perpX",
     description: "Trade predictions with up to 40x leverage on Solana",
   },
 };
@@ -61,22 +63,13 @@ export default function RootLayout({
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex flex-col md:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 bg-gradient-to-br from-kalshi to-kalshi-600 rounded-lg flex items-center justify-center">
-                      <svg
-                        className="w-4 h-4 text-black"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      >
-                        <path d="M7 17L17 7" />
-                        <path d="M7 7h10v10" />
-                      </svg>
-                    </div>
-                    <span className="text-sm text-text-secondary">
-                      Prediction Perps
-                    </span>
+                    <Image
+                      src="/perpx-logo.png"
+                      alt="perpX"
+                      width={100}
+                      height={28}
+                      className="h-6 w-auto"
+                    />
                   </div>
 
                   <div className="flex items-center gap-6 text-sm text-text-muted">

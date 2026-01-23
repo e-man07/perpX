@@ -363,11 +363,21 @@ function TradePageContent() {
           <div className="bg-gray-800/50 border border-gray-700 rounded-xl p-4 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4">
               <div className="flex-1 min-w-0">
-                <span
-                  className={`text-xs font-medium px-2 py-1 rounded-full ${category.color} text-white inline-block mb-2`}
-                >
-                  {category.label}
-                </span>
+                <div className="flex items-center gap-2 mb-2">
+                  <span
+                    className={`text-xs font-medium px-2 py-1 rounded-full ${category.color} text-white`}
+                  >
+                    {category.label}
+                  </span>
+                  <a
+                    href={`https://kalshi.com/markets/${market.marketId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] font-medium text-kalshi bg-kalshi/10 border border-kalshi/30 px-2 py-0.5 rounded hover:bg-kalshi/20 transition-colors"
+                  >
+                    View on Kalshi
+                  </a>
+                </div>
                 <h1 className="text-xl sm:text-2xl font-bold text-white mb-1 sm:mb-2 break-words">
                   {market.title}
                 </h1>
@@ -453,10 +463,22 @@ function TradePageContent() {
             <h3 className="text-lg font-medium text-white mb-4">About This Market</h3>
             <div className="space-y-4 text-gray-300">
               <p>
-                This is a binary prediction market where you can go long (betting YES)
-                or short (betting NO) on the outcome with leverage up to 40x.
+                This is a <span className="text-kalshi font-medium">Kalshi</span> prediction market
+                available for leveraged trading on perpX. Go long (betting YES) or short (betting NO)
+                with up to 40x leverage.
               </p>
               <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-gray-500">Source:</span>{" "}
+                  <a
+                    href={`https://kalshi.com/markets/${market.marketId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-kalshi hover:underline"
+                  >
+                    Kalshi
+                  </a>
+                </div>
                 <div>
                   <span className="text-gray-500">Settlement:</span>{" "}
                   <span className="text-white">
@@ -467,7 +489,15 @@ function TradePageContent() {
                   <span className="text-gray-500">Max Leverage:</span>{" "}
                   <span className="text-white">40x</span>
                 </div>
+                <div>
+                  <span className="text-gray-500">Price Source:</span>{" "}
+                  <span className="text-white">Kalshi Live</span>
+                </div>
               </div>
+              <p className="text-xs text-gray-500 pt-2 border-t border-gray-700">
+                Prices are derived from Kalshi&apos;s live market data. Settlement is based on
+                Kalshi&apos;s official market resolution.
+              </p>
             </div>
           </div>
         </div>

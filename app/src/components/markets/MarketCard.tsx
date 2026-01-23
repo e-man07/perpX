@@ -59,7 +59,12 @@ export const MarketCard: FC<Props> = ({ market }) => {
       <div className="trading-card h-full">
         {/* Header Row */}
         <div className="flex items-start justify-between mb-3">
-          <span className={`badge ${badgeClass}`}>{category.label}</span>
+          <div className="flex items-center gap-2">
+            <span className={`badge ${badgeClass}`}>{category.label}</span>
+            <span className="text-[10px] font-medium text-text-muted bg-surface-100 px-1.5 py-0.5 rounded">
+              KALSHI
+            </span>
+          </div>
           <div className="flex items-center gap-1.5 text-xs text-text-muted">
             <svg
               className="w-3.5 h-3.5"

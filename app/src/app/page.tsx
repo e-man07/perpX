@@ -92,22 +92,58 @@ export default function HomePage() {
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-8 sm:mb-12">
-            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-surface-50 border border-border mb-4 sm:mb-6">
-              <span className="status-dot status-active" />
-              <span className="text-xs sm:text-sm text-text-secondary">
-                Live on Solana Devnet
+            {/* Kalshi Badge */}
+            <div className="inline-flex items-center gap-3 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-surface-50 border border-border mb-4 sm:mb-6">
+              <div className="flex items-center gap-2">
+                <span className="status-dot status-active" />
+                <span className="text-xs sm:text-sm text-text-secondary">
+                  Live on Solana Devnet
+                </span>
+              </div>
+              <span className="w-px h-4 bg-border" />
+              <span className="text-xs sm:text-sm font-medium text-kalshi">
+                Powered by Kalshi
               </span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 sm:mb-6 leading-tight px-2">
-              Trade Predictions with{" "}
-              <span className="gradient-text-green">Up to 40x Leverage</span>
+              The{" "}
+              <span className="gradient-text-green">Secondary Market</span>
+              {" "}for Kalshi
             </h1>
 
             <p className="text-base sm:text-xl text-text-secondary max-w-2xl mx-auto leading-relaxed px-2">
-              Long or short any prediction market outcome. Forced expiry, no
-              funding rates, and real Kalshi market integration.
+              Trade Kalshi prediction markets with up to 40x leverage on Solana.
+              Go long or short on any outcome, permissionless and non-custodial.
             </p>
+
+            {/* Kalshi Features */}
+            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 mt-6 text-sm text-text-muted">
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 text-kalshi" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Real Kalshi Prices</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 text-kalshi" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Up to 40x Leverage</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 text-kalshi" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                <span>No Funding Rates</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 text-kalshi" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                <span>Permissionless</span>
+              </div>
+            </div>
           </div>
 
           {/* Stats Bar */}
@@ -116,19 +152,19 @@ export default function HomePage() {
               <div className="text-xl sm:text-3xl font-bold text-white font-mono mb-1">
                 ${formatStatValue(totalStats.volume24h)}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted">24h Volume</div>
+              <div className="text-xs sm:text-sm text-text-muted">Kalshi 24h Volume</div>
             </div>
             <div className="stat-card text-center p-3 sm:p-4">
               <div className="text-xl sm:text-3xl font-bold text-white font-mono mb-1">
                 ${formatStatValue(totalStats.openInterest)}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted">Open Interest</div>
+              <div className="text-xs sm:text-sm text-text-muted">Kalshi Open Interest</div>
             </div>
             <div className="stat-card text-center p-3 sm:p-4">
               <div className="text-xl sm:text-3xl font-bold text-white font-mono mb-1">
                 {markets.length}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted">Active Markets</div>
+              <div className="text-xs sm:text-sm text-text-muted">Kalshi Markets</div>
             </div>
             <div className="stat-card text-center p-3 sm:p-4">
               <div className="text-xl sm:text-3xl font-bold text-kalshi font-mono mb-1">

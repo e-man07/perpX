@@ -18,28 +18,29 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "perpX | Leveraged Prediction Markets on Solana",
+  title: "perpX | The Secondary Market for Kalshi on Solana",
   description:
-    "Trade prediction markets with up to 40x leverage on Solana. Long or short any outcome with forced expiry, no funding rates, and real Kalshi market integration.",
+    "Trade Kalshi prediction markets with up to 40x leverage on Solana. The decentralized secondary market for Kalshi - go long or short on any outcome, permissionless and non-custodial.",
   keywords: [
+    "kalshi",
     "prediction markets",
+    "kalshi secondary market",
     "perpetuals",
     "solana",
     "defi",
     "leverage trading",
-    "kalshi",
     "perpx",
   ],
   openGraph: {
-    title: "perpX | Leveraged Prediction Markets",
+    title: "perpX | The Secondary Market for Kalshi",
     description:
-      "Trade predictions with up to 40x leverage. No funding rates. Built on Solana.",
+      "Trade Kalshi markets with up to 40x leverage on Solana. Permissionless, non-custodial, no funding rates.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "perpX",
-    description: "Trade predictions with up to 40x leverage on Solana",
+    title: "perpX - Trade Kalshi with Leverage",
+    description: "The decentralized secondary market for Kalshi prediction markets on Solana. Up to 40x leverage.",
   },
 };
 
@@ -104,6 +105,15 @@ export default function RootLayout({
                     <span>Devnet</span>
                     <span className="mx-2">|</span>
                     <span>Built on Solana</span>
+                    <span className="mx-2">|</span>
+                    <a
+                      href="https://kalshi.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-kalshi hover:underline"
+                    >
+                      Powered by Kalshi
+                    </a>
                   </div>
                 </div>
               </div>

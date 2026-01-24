@@ -150,6 +150,15 @@ export function usePositions() {
         })
       );
 
+      // Debug logging
+      console.log("Fetched positions:", mappedPositions.map(p => ({
+        publicKey: p.publicKey,
+        marketIndex: p.marketIndex,
+        marketId: p.marketId,
+        market: p.market,
+        size: p.size,
+      })));
+
       setPositions(mappedPositions);
     } catch (err: any) {
       console.error("Failed to fetch positions:", err);

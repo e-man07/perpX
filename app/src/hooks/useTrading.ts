@@ -129,6 +129,14 @@ export function useTrading() {
         const [positionPDA] = getPositionPDA(marketPDA, publicKey);
         const [insuranceVaultPDA] = getInsuranceVaultPDA();
 
+        // Debug logging
+        console.log("Closing position with:", {
+          marketIndex: params.marketIndex,
+          marketPDA: marketPDA.toBase58(),
+          positionPDA: positionPDA.toBase58(),
+          owner: publicKey.toBase58(),
+        });
+
         const userCollateral = await getAssociatedTokenAddress(
           USDC_MINT,
           publicKey

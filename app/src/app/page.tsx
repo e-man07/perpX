@@ -3,8 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { MarketCard } from "@/components/markets/MarketCard";
 import { Market, useMarketStore } from "@/stores/marketStore";
-import { MARKET_CATEGORIES } from "@/lib/constants";
-import { fetchKalshiMarkets, mapKalshiMarket, isMultiLegMarket } from "@/lib/kalshi";
+import { MARKET_CATEGORIES, MARKET_REGISTRY } from "@/lib/constants";
+import { fetchKalshiMarket, mapKalshiMarket } from "@/lib/kalshi";
 
 const CATEGORY_FILTERS = [
   { key: "all", label: "All Markets" },
@@ -31,18 +31,38 @@ export default function HomePage() {
     setLoading(true);
 
     try {
-      const response = await fetchKalshiMarkets({ limit: 100 });
+      // Get all tickers from the on-chain registry (these are actually tradeable)
+      const registryTickers = Object.keys(MARKET_REGISTRY);
 
-      const mappedMarkets = response.markets
-        .filter((m) => m.status === "active")
-        .filter((m) => !isMultiLegMarket(m)) // Filter out multi-leg/parlay markets with unreadable titles
-        .map(mapKalshiMarket)
-        .filter((m) => m.markPrice > 0)
-        .sort((a, b) => b.volume24h - a.volume24h);
+      // Fetch live data from Kalshi for each registered market
+      // Process in batches to avoid overwhelming the API
+      const batchSize = 20;
+      const allMarkets: Market[] = [];
 
-      setMarkets(mappedMarkets);
+      for (let i = 0; i < registryTickers.length; i += batchSize) {
+        const batch = registryTickers.slice(i, i + batchSize);
+        const batchPromises = batch.map(async (ticker) => {
+          try {
+            const kalshiMarket = await fetchKalshiMarket(ticker);
+            if (kalshiMarket && kalshiMarket.status === "active") {
+              return mapKalshiMarket(kalshiMarket);
+            }
+            return null;
+          } catch {
+            // Market might not exist on Kalshi anymore, skip it
+            return null;
+          }
+        });
 
-      const totals = mappedMarkets.reduce(
+        const batchResults = await Promise.all(batchPromises);
+        allMarkets.push(...batchResults.filter((m): m is Market => m !== null && m.markPrice > 0));
+      }
+
+      // Sort by volume
+      const sortedMarkets = allMarkets.sort((a, b) => b.volume24h - a.volume24h);
+      setMarkets(sortedMarkets);
+
+      const totals = sortedMarkets.reduce(
         (acc, m) => ({
           volume24h: acc.volume24h + m.volume24h,
           openInterest: acc.openInterest + m.openInterest,
@@ -61,7 +81,8 @@ export default function HomePage() {
 
   useEffect(() => {
     loadMarkets();
-    const interval = setInterval(loadMarkets, 30000);
+    // Refresh every 60 seconds (longer interval since we're fetching many markets)
+    const interval = setInterval(loadMarkets, 60000);
     return () => clearInterval(interval);
   }, [loadMarkets]);
 
@@ -162,9 +183,9 @@ export default function HomePage() {
             </div>
             <div className="stat-card text-center p-3 sm:p-4">
               <div className="text-xl sm:text-3xl font-bold text-white font-mono mb-1">
-                {markets.length}
+                {Object.keys(MARKET_REGISTRY).length}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted">Kalshi Markets</div>
+              <div className="text-xs sm:text-sm text-text-muted">Tradeable Markets</div>
             </div>
             <div className="stat-card text-center p-3 sm:p-4">
               <div className="text-xl sm:text-3xl font-bold text-kalshi font-mono mb-1">

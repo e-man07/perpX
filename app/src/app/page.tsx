@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { MarketCard } from "@/components/markets/MarketCard";
 import { Market, useMarketStore } from "@/stores/marketStore";
 import { MARKET_CATEGORIES, MARKET_REGISTRY } from "@/lib/constants";
@@ -16,11 +16,15 @@ const CATEGORY_FILTERS = [
   { key: "Weather", label: "Weather" },
 ];
 
+const MARKETS_PER_PAGE = 12;
+const TRENDING_COUNT = 6;
+
 export default function HomePage() {
   const { markets, setMarkets, setLoading, setError } = useMarketStore();
   const [filter, setFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [loading, setLocalLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
   const [totalStats, setTotalStats] = useState({
     volume24h: 0,
     openInterest: 0,
@@ -86,14 +90,41 @@ export default function HomePage() {
     return () => clearInterval(interval);
   }, [loadMarkets]);
 
-  const filteredMarkets = markets.filter((market) => {
-    const matchesCategory = filter === "all" || market.category === filter;
-    const matchesSearch =
-      search === "" ||
-      market.title.toLowerCase().includes(search.toLowerCase()) ||
-      market.marketId.toLowerCase().includes(search.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  // Filter markets based on search and category
+  const filteredMarkets = useMemo(() => {
+    return markets.filter((market) => {
+      const matchesCategory = filter === "all" || market.category === filter;
+      const matchesSearch =
+        search === "" ||
+        market.title.toLowerCase().includes(search.toLowerCase()) ||
+        market.marketId.toLowerCase().includes(search.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [markets, filter, search]);
+
+  // Trending markets (top by volume) - only show when not filtering/searching
+  const trendingMarkets = useMemo(() => {
+    if (filter !== "all" || search !== "") return [];
+    return markets.slice(0, TRENDING_COUNT);
+  }, [markets, filter, search]);
+
+  // Remaining markets for pagination (exclude trending when showing all)
+  const remainingMarkets = useMemo(() => {
+    if (filter !== "all" || search !== "") return filteredMarkets;
+    return filteredMarkets.slice(TRENDING_COUNT);
+  }, [filteredMarkets, filter, search]);
+
+  // Pagination
+  const totalPages = Math.ceil(remainingMarkets.length / MARKETS_PER_PAGE);
+  const paginatedMarkets = useMemo(() => {
+    const start = (currentPage - 1) * MARKETS_PER_PAGE;
+    return remainingMarkets.slice(start, start + MARKETS_PER_PAGE);
+  }, [remainingMarkets, currentPage]);
+
+  // Reset to page 1 when filter/search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter, search]);
 
   const formatStatValue = (value: number): string => {
     if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
@@ -244,7 +275,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Markets Grid */}
+        {/* Loading State */}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="relative w-16 h-16">
@@ -278,24 +309,135 @@ export default function HomePage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredMarkets.map((market, index) => (
-              <div
-                key={market.publicKey}
-                className="animate-fade-in"
-                style={{ animationDelay: `${index * 50}ms` }}
-              >
-                <MarketCard market={market} />
+          <>
+            {/* Trending Markets Section */}
+            {trendingMarkets.length > 0 && (
+              <div className="mb-10">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-kalshi to-kalshi/50 flex items-center justify-center">
+                    <svg className="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                    </svg>
+                  </div>
+                  <h2 className="text-xl font-bold text-white">Trending Markets</h2>
+                  <span className="text-xs text-text-muted bg-surface-50 px-2 py-1 rounded">By Volume</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {trendingMarkets.map((market, index) => (
+                    <div
+                      key={market.publicKey}
+                      className="animate-fade-in relative"
+                      style={{ animationDelay: `${index * 50}ms` }}
+                    >
+                      {index < 3 && (
+                        <div className="absolute -top-2 -left-2 z-10 w-6 h-6 rounded-full bg-kalshi flex items-center justify-center text-black text-xs font-bold">
+                          {index + 1}
+                        </div>
+                      )}
+                      <MarketCard market={market} />
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
+            )}
+
+            {/* All Markets Section */}
+            {remainingMarkets.length > 0 && (
+              <div>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="w-8 h-8 rounded-lg bg-surface-50 flex items-center justify-center">
+                    <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                    </svg>
+                  </div>
+                  <h2 className="text-xl font-bold text-white">
+                    {filter === "all" && search === "" ? "All Markets" : "Filtered Markets"}
+                  </h2>
+                  <span className="text-xs text-text-muted bg-surface-50 px-2 py-1 rounded">
+                    {remainingMarkets.length} markets
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {paginatedMarkets.map((market, index) => (
+                    <div
+                      key={market.publicKey}
+                      className="animate-fade-in"
+                      style={{ animationDelay: `${index * 30}ms` }}
+                    >
+                      <MarketCard market={market} />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 mt-8">
+                    <button
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      className="px-4 py-2 rounded-lg bg-surface-50 border border-border text-text-secondary
+                               hover:text-white hover:border-border-hover disabled:opacity-50 disabled:cursor-not-allowed
+                               transition-all"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                        let pageNum: number;
+                        if (totalPages <= 5) {
+                          pageNum = i + 1;
+                        } else if (currentPage <= 3) {
+                          pageNum = i + 1;
+                        } else if (currentPage >= totalPages - 2) {
+                          pageNum = totalPages - 4 + i;
+                        } else {
+                          pageNum = currentPage - 2 + i;
+                        }
+                        return (
+                          <button
+                            key={pageNum}
+                            onClick={() => setCurrentPage(pageNum)}
+                            className={`w-10 h-10 rounded-lg font-medium transition-all
+                                      ${currentPage === pageNum
+                                        ? "bg-kalshi text-black"
+                                        : "bg-surface-50 border border-border text-text-secondary hover:text-white hover:border-border-hover"
+                                      }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      className="px-4 py-2 rounded-lg bg-surface-50 border border-border text-text-secondary
+                               hover:text-white hover:border-border-hover disabled:opacity-50 disabled:cursor-not-allowed
+                               transition-all"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
 
-        {/* Bottom CTA */}
+        {/* Bottom Stats */}
         {!loading && filteredMarkets.length > 0 && (
           <div className="text-center mt-12">
             <p className="text-text-muted text-sm">
-              Showing {filteredMarkets.length} of {markets.length} markets
+              Showing {filter === "all" && search === ""
+                ? `${trendingMarkets.length + paginatedMarkets.length} of ${markets.length}`
+                : `${paginatedMarkets.length} of ${filteredMarkets.length}`} markets
             </p>
           </div>
         )}

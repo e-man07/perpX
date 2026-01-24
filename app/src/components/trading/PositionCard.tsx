@@ -54,7 +54,8 @@ export const PositionCard: FC<Props> = ({
     if (loading || !marginAmount) return;
     setLoading(true);
     try {
-      await onAddMargin?.(position, parseFloat(marginAmount) * 1_000_000);
+      // Pass raw USDC amount - conversion to base units happens in useTrading
+      await onAddMargin?.(position, parseFloat(marginAmount));
       setShowAddMargin(false);
       setMarginAmount("");
     } catch (error) {
@@ -68,7 +69,8 @@ export const PositionCard: FC<Props> = ({
     if (loading || !marginAmount) return;
     setLoading(true);
     try {
-      await onRemoveMargin?.(position, parseFloat(marginAmount) * 1_000_000);
+      // Pass raw USDC amount - conversion to base units happens in useTrading
+      await onRemoveMargin?.(position, parseFloat(marginAmount));
       setShowRemoveMargin(false);
       setMarginAmount("");
     } catch (error) {

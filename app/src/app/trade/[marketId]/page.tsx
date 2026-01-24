@@ -230,7 +230,8 @@ function TradePageContent() {
     try {
       setTxStatus({ type: null, message: "" });
 
-      const tx = await addMargin(marketIndex, amount / 1_000_000); // Convert from base units to USDC
+      // amount is already in USDC (e.g., 1 = 1 USDC)
+      const tx = await addMargin(marketIndex, amount);
 
       setTxStatus({
         type: "success",
@@ -254,7 +255,8 @@ function TradePageContent() {
     try {
       setTxStatus({ type: null, message: "" });
 
-      const tx = await removeMargin(marketIndex, amount / 1_000_000); // Convert from base units to USDC
+      // amount is already in USDC (e.g., 1 = 1 USDC)
+      const tx = await removeMargin(marketIndex, amount);
 
       setTxStatus({
         type: "success",

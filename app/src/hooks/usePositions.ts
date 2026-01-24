@@ -87,15 +87,25 @@ export function usePositions() {
       const marketAccounts = await (program.account as any).market.all();
       const marketMap = new Map<string, { marketId: string; markPrice: number }>();
       for (const acc of marketAccounts) {
-        // Handle marketId which might be a string or buffer
+        // Handle marketId which is stored as a fixed byte array on-chain
         let marketId = "";
         if (acc.account.marketId) {
           if (typeof acc.account.marketId === "string") {
             marketId = acc.account.marketId;
+          } else if (Array.isArray(acc.account.marketId) || acc.account.marketId instanceof Uint8Array) {
+            // Decode byte array to UTF-8 string, removing null bytes
+            const bytes = new Uint8Array(acc.account.marketId);
+            marketId = new TextDecoder().decode(bytes).replace(/\0/g, "").trim();
           } else if (acc.account.marketId.toString) {
-            // Try to decode as UTF-8 string, removing null bytes
+            // Fallback: try toString and clean up
             const raw = acc.account.marketId.toString();
-            marketId = raw.replace(/\0/g, "").trim();
+            // Check if it's comma-separated byte values
+            if (/^\d+(,\d+)*$/.test(raw)) {
+              const bytes = new Uint8Array(raw.split(",").map(Number));
+              marketId = new TextDecoder().decode(bytes).replace(/\0/g, "").trim();
+            } else {
+              marketId = raw.replace(/\0/g, "").trim();
+            }
           }
         }
 

@@ -17,7 +17,7 @@ visibleId: string; // For display
 }
 
 const DB_NAME = "PredictionPerpsDB";
-const DB_VERSION = 1;
+const DB_VERSION = 4; // Bumped to handle version mismatch
 const STORE_NAME = "trades";
 
 // Initialize IndexedDB
@@ -31,19 +31,22 @@ function openDB(): Promise<IDBDatabase> {
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
 
-      // Create trades store with indexes
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, {
-          keyPath: "id",
-          autoIncrement: true,
-        });
-
-        // Create indexes for querying
-        store.createIndex("walletAddress", "walletAddress", { unique: false });
-        store.createIndex("timestamp", "timestamp", { unique: false });
-        store.createIndex("marketId", "marketId", { unique: false });
-        store.createIndex("wallet_timestamp", ["walletAddress", "timestamp"], { unique: false });
+      // Delete old store if it exists and recreate (handles schema changes)
+      if (db.objectStoreNames.contains(STORE_NAME)) {
+        db.deleteObjectStore(STORE_NAME);
       }
+
+      // Create trades store with indexes
+      const store = db.createObjectStore(STORE_NAME, {
+        keyPath: "id",
+        autoIncrement: true,
+      });
+
+      // Create indexes for querying
+      store.createIndex("walletAddress", "walletAddress", { unique: false });
+      store.createIndex("timestamp", "timestamp", { unique: false });
+      store.createIndex("marketId", "marketId", { unique: false });
+      store.createIndex("wallet_timestamp", ["walletAddress", "timestamp"], { unique: false });
     };
   });
 }

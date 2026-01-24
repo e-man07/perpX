@@ -85,7 +85,7 @@ export function usePositions() {
 
       // Also fetch markets to get market IDs (Kalshi tickers)
       const marketAccounts = await (program.account as any).market.all();
-      const marketMap = new Map<string, { marketId: string; markPrice: number }>();
+      const marketMap = new Map<string, { marketId: string; markPrice: number; marketIndex: number }>();
       for (const acc of marketAccounts) {
         // Handle marketId which is stored as a fixed byte array on-chain
         let marketId = "";
@@ -109,9 +109,13 @@ export function usePositions() {
           }
         }
 
+        // Get market index from the market account
+        const marketIndex = acc.account.marketIndex?.toNumber?.() ?? acc.account.marketIndex ?? 0;
+
         marketMap.set(acc.publicKey.toString(), {
           marketId,
           markPrice: acc.account.markPrice?.toNumber() || 50,
+          marketIndex,
         });
       }
 
@@ -121,6 +125,8 @@ export function usePositions() {
           const marketPubkey = acc.account.market.toString();
           const marketInfo = marketMap.get(marketPubkey);
           const marketId = marketInfo?.marketId || "";
+          // Get market index from market map (derived from market account, not position)
+          const marketIndex = marketInfo?.marketIndex ?? 0;
 
           // Fetch current price from Kalshi if we have a market ID
           let currentPrice = marketInfo?.markPrice || acc.account.entryPrice?.toNumber() || 50;
@@ -132,7 +138,7 @@ export function usePositions() {
             publicKey: acc.publicKey.toString(),
             owner: acc.account.owner.toString(),
             market: marketPubkey,
-            marketIndex: acc.account.marketIndex || 0,
+            marketIndex,
             marketId,
             side: acc.account.side?.long ? "long" : "short",
             size: acc.account.size?.toNumber() || 0,

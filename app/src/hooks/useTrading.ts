@@ -205,6 +205,18 @@ export function useTrading() {
 
         const amountBaseUnits = new BN(amount * 1_000_000);
 
+        // Debug logging
+        console.log("Adding margin with:", {
+          marketIndex,
+          amount,
+          amountBaseUnits: amountBaseUnits.toString(),
+          marketPDA: marketPDA.toBase58(),
+          positionPDA: positionPDA.toBase58(),
+          marketVaultPDA: marketVaultPDA.toBase58(),
+          userCollateral: userCollateral.toBase58(),
+          owner: publicKey.toBase58(),
+        });
+
         const tx = await (program.methods as any)
           .addMargin(amountBaseUnits)
           .accounts({
@@ -252,6 +264,18 @@ export function useTrading() {
         );
 
         const amountBaseUnits = new BN(amount * 1_000_000);
+
+        // Debug logging
+        console.log("Removing margin with:", {
+          marketIndex,
+          amount,
+          amountBaseUnits: amountBaseUnits.toString(),
+          marketPDA: marketPDA.toBase58(),
+          positionPDA: positionPDA.toBase58(),
+          marketVaultPDA: marketVaultPDA.toBase58(),
+          userCollateral: userCollateral.toBase58(),
+          owner: publicKey.toBase58(),
+        });
 
         const tx = await (program.methods as any)
           .removeMargin(amountBaseUnits)

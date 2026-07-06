@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Trade Kalshi prediction markets with up to 40x leverage on Solana. A decentralized secondary market bringing real-world prediction markets on-chain.
+  Trade Kalshi prediction markets with up to 40x leverage on Solana. A decentralized secondary market bringing real-world prediction markets on-chain on Solana.
 </p>
 
 <p align="center">
